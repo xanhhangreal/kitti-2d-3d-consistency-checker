@@ -24,6 +24,8 @@ Dữ liệu KITTI đặt ngoài repository. `outputs/` do CLI tạo khi chạy, 
 
 Thực hiện theo [kế hoạch](docs/plan.md), chỉ dùng dữ liệu `training` có nhãn của camera màu trái. Chạy các lệnh dưới đây tại thư mục repo với Python 3.12 (phiên bản đã kiểm tra).
 
+Xem [bằng chứng trên frame `000008`](#bằng-chứng-trên-frame-000008) để biết checker đã xác minh được gì trên **nhãn KITTI gốc**, và phần nào vẫn cần người duyệt.
+
 ### Bước 1 — Chuẩn bị dữ liệu
 
 ```powershell
@@ -39,7 +41,20 @@ python -m kitti_checker --dataset "../6. Dataset/KITTI" inspect --frame 000008
 | Cặp nhãn 2D–3D | `training/label_2/000008.txt` | `data_object_label_2.zip` |
 | Hiệu chuẩn camera | `training/calib/000008.txt` | `data_object_calib.zip` |
 
-Checker đọc đúng entry cần dùng, không giải nén cả ZIP ảnh (~12,6 GB), không sửa ZIP và không dùng tệp `.crdownload`. `inspect` xác nhận có đủ ba tệp, giải mã ảnh và in đường dẫn nguồn. Kết quả chạy thực tế từ ba ZIP: frame `000008`, ảnh **1242 × 375 px**. Mã sai định dạng, thiếu tệp hoặc ảnh lỗi trả về mã thoát khác 0.
+Checker đọc đúng entry cần dùng, không giải nén cả ZIP ảnh (~12,6 GB), không sửa ZIP và không dùng tệp `.crdownload`. `inspect` xác nhận có đủ ba tệp, giải mã ảnh và in đường dẫn nguồn. Kết quả chạy thực tế từ ba ZIP: frame `000008`, ảnh **1242 × 375 px**.
+
+**Mã thoát** là số chương trình trả cho PowerShell sau khi chạy, không phải mã frame hay điểm của xe. `0` nghĩa là lệnh chạy thành công. Nếu mã frame không đủ sáu chữ số, thiếu tệp đầu vào hoặc ảnh PNG không đọc được, checker in nguyên nhân sau `error:` và trả mã `2`. Xem mã bằng `$LASTEXITCODE` ngay sau lệnh:
+
+```powershell
+python -m kitti_checker inspect --frame 000008
+$LASTEXITCODE  # 0 nếu đọc thành công
+
+python -m kitti_checker inspect --frame 8
+# error: Frame ID must have exactly six digits (e.g. 000008)
+$LASTEXITCODE  # 2 vì phải nhập 000008, không phải 8
+```
+
+Ví dụ, `check` có thể chạy thành công (mã thoát `0`) nhưng vẫn ghi `REVIEW` cho một hay nhiều xe. `REVIEW` là kết quả kiểm tra nhãn, không phải lỗi chạy lệnh.
 
 ### Bước 2 — Đọc cặp nhãn 2D–3D
 
@@ -84,6 +99,38 @@ python -m kitti_checker check --frame 000008
 Trước khi đo, cắt cả hai hộp vào `[0, width−1] × [0, height−1]` theo cùng quy ước tọa độ pixel liên tục. IoU là diện tích giao/hợp, không cộng 1 vào độ dài; đã kiểm tra hộp trùng cho `1`, hộp rời/tiếp xúc cho `0`. `consistency_score = iou`. `mean_edge_error_px` là trung bình bốn độ lệch tuyệt đối theo thứ tự trái, trên, phải, dưới. `reprojection_error_px` là `N/A` vì không có điểm 2D được đánh dấu độc lập cho từng đỉnh; không lấy bốn góc bbox thay cho tám đỉnh.
 
 Xe không che khuất, không cắt biên và có hộp hợp lệ được `PASS` (Consistent) nếu `IoU ≥ ngưỡng`, ngược lại `FLAG` (Inconsistent). Chạy với `--threshold <ngưỡng đã hiệu chỉnh>` để áp dụng ngưỡng từ bước 5. Nếu chưa có ngưỡng thì cả xe đủ điều kiện cũng mang `REVIEW` với lý do `threshold_not_calibrated`; không tự đặt ngưỡng. Xe che khuất/cắt biên có thể vẫn có metric, nhưng trạng thái là `REVIEW`. Hình học hoặc hộp không hợp lệ có `REVIEW` kèm lý do và ô điểm trống. IoU cao không chứng minh hai hộp cùng bám đúng xe hay cuboid đúng trong không gian 3D.
+
+### Bằng chứng trên frame `000008`
+
+| Điều cần xác minh | Bằng chứng thực tế | Kết luận |
+| --- | --- | --- |
+| **Hai nhãn có thuộc cùng một xe theo KITTI?** | Trong `training/label_2/000008.txt`, mỗi dòng `Car` chứa cả bbox 2D lẫn kích thước, vị trí và góc quay 3D. Ví dụ K6 lấy cả hai nhãn từ dòng 6, không ghép theo IoU và không dùng CVAT. | Đã xác nhận cách ghép cặp theo nhãn gốc cho cả sáu xe. |
+| **Checker có chiếu đúng cuboid?** | Ca tính tay cho `(60, 50)` px. Trên ảnh thật, đối chiếu đủ 48 đỉnh với bản chuyển công thức độc lập từ KITTI devkit; sai khác lớn nhất `1,17 × 10⁻¹³ px`. Chi tiết từng đỉnh nằm trong `outputs/000008/projection_verification.csv`. | Đã kiểm chứng phép triển khai trên frame này. Đây là so sánh hai cách tính, không phải sai số so với các đỉnh được gán nhãn độc lập trên ảnh. |
+| **Hai nhãn có bám xe thật trên ảnh?** | Xem ảnh gốc và bật từng lớp ở `outputs/000008/review/index.html`. Tìm đúng xe và xem bbox có bao phần thân nhìn thấy, khung dây có nằm quanh cùng chiếc xe hay lệch sang xe/vùng nền bên cạnh. | Overlay và số đo là bằng chứng để duyệt. Chưa có kết luận độc lập trong `outputs/000008/review/review.csv`, nên chưa xác nhận cặp nào là mẫu sạch. |
+
+Nếu đang duyệt ảnh, ghi kết luận ở [Bước 5.1](#51-duyệt-mốc-một-ảnh) trước khi mở bảng điểm dưới đây.
+
+<details>
+<summary>Kết quả đo sáu cặp và ví dụ tính lại cho K6</summary>
+
+Kết quả từ `python -m kitti_checker check --frame 000008` với ảnh trái, `P2` và nhãn KITTI gốc cùng frame; không đặt ngưỡng và không sửa nhãn. Mở `outputs/000008/overlay.png` để đối chiếu vị trí từng xe và `outputs/000008/scores.csv` để xem số chưa làm tròn.
+
+| Xe (dòng nhãn) | `occluded` | `truncated` | IoU | Lệch biên TB (px) | Lý do `REVIEW` |
+| --- | ---: | ---: | ---: | ---: | --- |
+| K1 (1) | 3 | 0,88 | 0,9934 | 0,356 | Cắt biên, mức che khuất không rõ |
+| K2 (2) | 1 | 0 | 0,9854 | 0,797 | Che khuất một phần |
+| K3 (3) | 3 | 0,34 | 0,9865 | 0,760 | Cắt biên, mức che khuất không rõ |
+| K4 (4) | 1 | 0 | 0,9740 | 0,631 | Che khuất một phần |
+| K5 (5) | 0 | 0 | 0,9648 | 0,385 | Chưa có ngưỡng hiệu chỉnh |
+| K6 (6) | 0 | 0 | 0,9711 | 0,496 | Chưa có ngưỡng hiệu chỉnh |
+
+**Tính lại cho K6.** Bbox 2D ở dòng 6 là `[884.52, 178.31, 956.41, 240.18]` px. Dựng cuboid từ `(h, w, l) = (1.59, 1.59, 2.47)` m, tâm đáy `(8.48, 1.75, 19.96)` m và yaw `−1.25` rad ở **chính dòng đó**. Chiếu tám đỉnh bằng `P2` rồi lấy min/max cho hộp bao `[885.38, 178.24, 956.12, 240.95]` px (đã làm tròn). Cả hai hộp nằm trong ảnh nên không đổi khi cắt biên. Từ tọa độ chưa làm tròn, diện tích giao là `4376,76 px²`, diện tích hợp là `4506,96 px²`, cho `IoU ≈ 0,9711`.
+
+Trên overlay, cả bbox 2D và khung dây của K5 nằm quanh xe tối màu ở xa; hai lớp của K6 nằm quanh xe màu xám bên phải, ngay phía sau xe K3 trong ảnh. Đây là quan sát sơ bộ khi xem overlay, không thay cho lượt duyệt độc lập. K1 có IoU cao nhất dù bị cắt biên nhiều: sau khi cắt hai hộp theo biên ảnh, IoU chỉ đo độ trùng của phần còn lại.
+
+**Kết luận:** cả sáu hình bao chiếu gần trùng bbox KITTI trên ảnh trái. K5/K6 là hai ứng viên ưu tiên duyệt, không phải cặp đã `PASS` hay đã được xác nhận sạch. Độ khớp 2D không xác nhận chiều sâu, kích thước hay góc quay thật; muốn kiểm tra các đại lượng đó cần thêm bằng chứng 3D độc lập, chẳng hạn điểm LiDAR trên xe.
+
+</details>
 
 ### Bước 5 — Duyệt độc lập, tạo lỗi và đánh giá
 
