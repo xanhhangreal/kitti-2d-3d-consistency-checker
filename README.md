@@ -2,22 +2,128 @@
 
 Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép cặp của xe **Car** trong KITTI Object. Mục tiêu là xếp ưu tiên các cặp có khả năng lệch để người duyệt kiểm tra nhanh trên ảnh.
 
-## Phạm vi bản đầu
+## Phạm vi v1.0.0
 
 - Chạy ngoại tuyến trên CPU bằng Python, NumPy và OpenCV; không cần huấn luyện mô hình.
 - Dùng `label_2` làm nguồn cặp tham chiếu và ma trận `P2` để chiếu cuboid trong hệ camera lên ảnh trái.
 - Tính IoU và sai lệch trung bình bốn biên theo pixel; gán `FLAG`, `PASS` hoặc `REVIEW` kèm lý do.
 - Hiệu chỉnh ngưỡng trên tập riêng, sau đó đánh giá trên ảnh gốc và lỗi tạo có kiểm soát.
 
-## Bắt đầu với hiện vật hiện có
+## Cấu trúc repository
 
-Mở `kitti-2d-3d-consistency-checker.html` trong trình duyệt để xem prototype đối chiếu frame KITTI `000008`. Đây là công cụ HTML ban đầu; lộ trình bản đầu chạy Python và các điều kiện hình học được mô tả trong [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md).
+| Thư mục | Nội dung |
+| --- | --- |
+| [`kitti_checker/`](kitti_checker/) | CLI Python và các mô-đun đọc KITTI, chiếu cuboid, chấm điểm và đánh giá. |
+| [`tests/`](tests/) | Kiểm thử tự động, không cần tải dữ liệu KITTI. |
+| [`docs/`](docs/) | Kế hoạch và tiêu chí nghiệm thu dự án. |
+| [`examples/cvat/`](examples/cvat/) | Prototype HTML và hiện vật đối chiếu CVAT cũ, tách riêng khỏi checker Python. |
 
-## Tệp dữ liệu mẫu
+Dữ liệu KITTI đặt ngoài repository. `outputs/` do CLI tạo khi chạy, chứa ảnh, kết quả và hồ sơ duyệt cục bộ; Git không theo dõi thư mục này.
 
-- `QC_000008_theo_do_sau.csv` — kết quả đối chiếu cuboid cho frame `000008`.
-- `K6-000008-doi-chieu.png` — ảnh đối chiếu mẫu.
+## Giai đoạn 1 — KITTI Object
 
-## Cấu trúc dự kiến
+Thực hiện theo [kế hoạch](docs/plan.md), chỉ dùng dữ liệu `training` có nhãn của camera màu trái. Chạy các lệnh dưới đây tại thư mục repo với Python 3.12 (phiên bản đã kiểm tra).
 
-Tách phần đọc nhãn KITTI, phép chiếu cuboid, tính metric, phân loại trạng thái, xuất CSV và trực quan hóa để có thể kiểm thử từng phần. Xem [PROJECT_BRIEF.md](PROJECT_BRIEF.md) để biết quy tắc hình học, thiết kế pilot và tiêu chí nghiệm thu.
+### Bước 1 — Chuẩn bị dữ liệu
+
+```powershell
+python -m pip install -r requirements.txt
+python -m kitti_checker --dataset "../6. Dataset/KITTI" inspect --frame 000008
+```
+
+`--dataset` mặc định trỏ tới `../6. Dataset/KITTI`; đặt tùy chọn này trước tên lệnh. Mã frame có đúng sáu chữ số, kể cả số 0 ở đầu. Cung cấp thư mục chứa `training/` đã giải nén hoặc các ZIP gốc sau (có thể trộn hai cách; tệp đã giải nén được ưu tiên):
+
+| Thành phần | Đường dẫn cho frame `000008` | ZIP gốc |
+| --- | --- | --- |
+| Ảnh trái | `training/image_2/000008.png` | `data_object_image_2.zip` |
+| Cặp nhãn 2D–3D | `training/label_2/000008.txt` | `data_object_label_2.zip` |
+| Hiệu chuẩn camera | `training/calib/000008.txt` | `data_object_calib.zip` |
+
+Checker đọc đúng entry cần dùng, không giải nén cả ZIP ảnh (~12,6 GB), không sửa ZIP và không dùng tệp `.crdownload`. `inspect` xác nhận có đủ ba tệp, giải mã ảnh và in đường dẫn nguồn. Kết quả chạy thực tế từ ba ZIP: frame `000008`, ảnh **1242 × 375 px**. Mã sai định dạng, thiếu tệp hoặc ảnh lỗi trả về mã thoát khác 0.
+
+### Bước 2 — Đọc cặp nhãn 2D–3D
+
+Lệnh `inspect` ở trên cũng đọc `P2` và liệt kê từng xe. Checker chỉ lấy dòng có lớp `Car`, bỏ qua `DontCare` và các lớp còn lại. `object_id` là **số dòng gốc bắt đầu từ 1**, không phải thứ tự sau lọc. Mã vẽ trên ảnh `K5` tương ứng `object_id=5`; khóa nhận dạng đầy đủ là `(frame_id, object_id)`.
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `bbox_2d` | `[left, top, right, bottom]` trên ảnh gốc, pixel |
+| `dimensions` | `[height, width, length]`, mét |
+| `location` | `[x, y, z]` của tâm mặt đáy cuboid trong hệ camera, mét |
+| `rotation_y` | Góc quay quanh trục Y của camera, radian; không dùng `alpha` để quay |
+| `occluded`, `truncated` | Dùng để xét điều kiện chấm; `0` nghĩa là không che khuất/không cắt biên |
+
+Ảnh `000008` có sáu xe ở dòng 1–6 và bốn dòng `DontCare`. K5, K6 là hai xe duy nhất có cả hai trường chất lượng bằng 0. Calibration phải có đúng một dòng `P2:` với 12 số hữu hạn, đọc thành ma trận `3 × 4` theo hàng; không áp dụng thêm biến đổi LiDAR/rectification lên nhãn trong hệ camera.
+
+### Bước 3 — Dựng cuboid và kiểm chứng phép chiếu
+
+```powershell
+python -m kitti_checker verify --frame 000008
+python -m kitti_checker review --frame 000008
+```
+
+1. Dựng tám đỉnh cục bộ với `x = ±length/2`, `y ∈ {0, −height}`, `z = ±width/2`. Quay quanh Y theo `rotation_y`, rồi cộng `location`. Mặt `y=0` là mặt đáy.
+2. Với mỗi đỉnh `(X,Y,Z)`, tính `q = P2 · [X,Y,Z,1]ᵀ`, lấy pixel `(q₁/q₃, q₂/q₃)`. Nối đúng 12 cạnh; lấy min/max theo trục ảnh làm hộp bao. Không làm tròn khi tính metric.
+3. Không chiếu cuboid có kích thước không dương, hình học không hữu hạn, đỉnh `Z ≤ 0,01 m` hoặc mẫu số chiếu không dương. Những trường hợp đó được ghi lý do và không có điểm.
+
+`verify` kiểm tra điểm `(1,0,10) → (60,50)` với camera giả lập, rồi ghi `outputs/000008/projection_verification.csv`: pixel của checker, pixel tham chiếu và khoảng cách Euclid cho từng đỉnh. Tham chiếu là bản chuyển công thức độc lập từ `matlab/computeBox3D.m` và `matlab/projectToImage.m` trong `devkit_object.zip`; chưa chạy MATLAB/Octave trực tiếp. Đã đối chiếu **48/48 đỉnh**, sai khác lớn nhất **1,17 × 10⁻¹³ px** (ngưỡng kiểm tra `10⁻⁹ px`). Devkit có điều kiện vẽ riêng nếu đỉnh dưới `0,1 m`.
+
+`review` xuất `outputs/000008/review/index.html`. Mở tệp này ngoại tuyến, bật/tắt độc lập bbox, khung dây hoặc mã xe; trang không chứa điểm và mặc định chỉ hiện ảnh gốc. Các PNG lớp nằm cạnh trang, nên giữ nguyên cả thư mục khi chia sẻ. `--out` đổi thư mục gốc xuất kết quả; chạy lại không ghi đè `review.csv` đã điền.
+
+### Bước 4 — So sánh hình chiếu với nhãn gốc
+
+Chỉ mở kết quả dưới đây **sau** khi đã ghi kết luận duyệt ảnh gốc:
+
+```powershell
+python -m kitti_checker check --frame 000008
+```
+
+- `outputs/000008/overlay.png`: bbox nhãn **xanh lá**, khung dây **xanh lam**, hộp bao chiếu **cam**. Nếu hai đường trùng nhau, nét cam mảnh có thể nằm giữa viền xanh lá. Tra mã `K<n>` trong bảng kèm ảnh.
+- `outputs/000008/scores.csv`: một dòng mỗi xe, gồm mã frame và dòng nhãn, IoU, điểm nhất quán, bốn sai lệch biên và trung bình, trạng thái và lý do.
+
+Trước khi đo, cắt cả hai hộp vào `[0, width−1] × [0, height−1]` theo cùng quy ước tọa độ pixel liên tục. IoU là diện tích giao/hợp, không cộng 1 vào độ dài; đã kiểm tra hộp trùng cho `1`, hộp rời/tiếp xúc cho `0`. `consistency_score = iou`. `mean_edge_error_px` là trung bình bốn độ lệch tuyệt đối theo thứ tự trái, trên, phải, dưới. `reprojection_error_px` là `N/A` vì không có điểm 2D được đánh dấu độc lập cho từng đỉnh; không lấy bốn góc bbox thay cho tám đỉnh.
+
+Xe không che khuất, không cắt biên và có hộp hợp lệ được `PASS` (Consistent) nếu `IoU ≥ ngưỡng`, ngược lại `FLAG` (Inconsistent). Chạy với `--threshold <ngưỡng đã hiệu chỉnh>` để áp dụng ngưỡng từ bước 5. Nếu chưa có ngưỡng thì cả xe đủ điều kiện cũng mang `REVIEW` với lý do `threshold_not_calibrated`; không tự đặt ngưỡng. Xe che khuất/cắt biên có thể vẫn có metric, nhưng trạng thái là `REVIEW`. Hình học hoặc hộp không hợp lệ có `REVIEW` kèm lý do và ô điểm trống. IoU cao không chứng minh hai hộp cùng bám đúng xe hay cuboid đúng trong không gian 3D.
+
+### Bước 5 — Duyệt độc lập, tạo lỗi và đánh giá
+
+#### 5.1. Duyệt mốc một ảnh
+
+1. Mở `outputs/000008/review/index.html`. Xem ảnh gốc; bật riêng bbox rồi khung dây để kiểm tra cả hai có bám cùng xe nhìn thấy hay không. Duyệt K5 và K6 trước, nhưng ghi đủ sáu xe. Che khuất hoặc cắt biên chỉ là lý do để cân nhắc, không tự suy ra kết luận.
+2. Điền `verdict` đúng một trong ba giá trị: `khớp`, `lệch rõ`, `chưa đủ căn cứ`; thêm `reason` cụ thể theo ảnh và `reviewer` (tên hoặc mã người duyệt). Giữ nguyên `frame_id` đủ sáu chữ số, `object_id` dạng số dòng và lưu UTF-8 CSV phân cách dấu phẩy. Nếu mở bằng Excel, nhập cột `frame_id` dưới dạng văn bản để không mất số 0 ở đầu. Giữ ảnh và hai lớp cạnh CSV làm bằng chứng. Khi bất đồng, lưu riêng ghi chú của từng người rồi dùng kết luận đã phân xử trong CSV chính.
+3. Sau khi lưu kết luận, mở overlay/bảng điểm bước 4. Chỉ biến đổi cặp được xác nhận `khớp`:
+
+```powershell
+python -m kitti_checker stress --frame 000008
+```
+
+Lệnh ghi `outputs/000008/variants.csv`. Mỗi biến thể giữ nguyên ảnh, bbox 2D và bản gốc; chỉ thay một thuộc tính: cộng X `0,25/0,5/1 m`; nhân cả ba kích thước `0,8/1,2` (giữ tâm đáy); cộng yaw `15°/45°/180°`; cộng Z `−1/+1/+2 m`. CSV ghi loại, độ lớn, đơn vị, IoU và trạng thái trước/sau, kể cả trường hợp `REVIEW`. Có thể thêm `--threshold` nếu đã hiệu chỉnh. Quay `180°` có thể giữ nguyên hình bao và IoU; đây là giới hạn cần giữ trong kết quả.
+
+#### 5.2. Lấy mẫu và nghiệm thu theo lô
+
+```powershell
+python -m kitti_checker sample --calibration 4 --evaluation 4 --seed 44
+# Duyệt tất cả ảnh ở outputs/batch/index.html và điền review.csv của mỗi frame trước khi đánh giá.
+python -m kitti_checker evaluate --batch outputs/batch
+```
+
+`sample` lấy mẫu từ giao của ba nguồn `training`, không đọc điểm để chọn mẫu, loại riêng frame pilot `000008`, và ghi phân nhóm cấp **frame** vào `splits.csv` trước khi tạo lỗi. Cỡ trên là lô nhỏ để kiểm tra quy trình, không dùng để tuyên bố hiệu quả tổng quát. Với seed 44 đã chuẩn bị **8 frame / 36 xe**: 4 frame hiệu chỉnh (19 xe) và 4 frame đánh giá (17 xe). Frame không có `Car` giữ nguyên trong danh sách, CSV chỉ có tiêu đề. Tăng cỡ mẫu tùy ngân sách; dùng `--out` khác để không ghi đè lô cũ. Bản gốc và mọi biến thể luôn ở cùng tập.
+
+`evaluate` kiểm tra đủ quyết định và lý do, chọn ngưỡng IoU tối đa F1 từ **nhãn đã xác nhận trên ảnh gốc của tập hiệu chỉnh**, ưu tiên ít `FLAG` hơn nếu hòa, rồi giữ nguyên ngưỡng cho tập đánh giá. Không dùng nhãn đánh giá hoặc ca lỗi tạo để chọn ngưỡng. Cần cả ca `khớp` và `lệch rõ` trên tập hiệu chỉnh; nếu thiếu một loại, ngưỡng là `null`, precision/recall chưa tính được, nhưng vẫn có thay đổi IoU cho lỗi tạo trên cặp sạch.
+
+| Kết quả trong `outputs/batch/` | Cách đọc |
+| --- | --- |
+| `originals.csv` | Kết luận, lý do, người duyệt, đường dẫn bằng chứng, IoU và trạng thái tự động trên nhãn thật; không ghi đè kết luận người duyệt bằng trạng thái checker. |
+| `variants.csv` | Đối chứng và biến thể theo loại/mức thay đổi, tách riêng nguồn nhãn gốc và lỗi tạo. |
+| `report.json` | Ngưỡng, số đếm, precision, mismatch recall, tỷ lệ REVIEW, ví dụ báo nhầm/bỏ sót, và kết quả lỗi tạo theo tập, loại và mức lỗi. `null` nghĩa là N/A. |
+
+Recall lấy mọi ca `lệch rõ` làm mẫu số, kể cả ca được checker đưa vào `REVIEW`; không có ca lệch xác nhận thì recall là N/A. `chưa đủ căn cứ` không tính vào F1, precision hay recall. Với cùng ngân sách mở ảnh, báo số cặp lệch đã xác nhận trong `ceil(10% × số cặp đủ điều kiện)` IoU thấp nhất, so với kỳ vọng chọn ngẫu nhiên cùng số cặp. Mỗi cặp được tính là một lượt mở để duyệt, kể cả khi nhiều cặp chung ảnh. Với lỗi tạo, báo số `FLAG`, số **mới** chuyển sang `FLAG`, số `REVIEW` và thay đổi IoU trung bình; không trộn với recall trên ảnh gốc.
+
+### Trạng thái nghiệm thu
+
+- Đã đọc dữ liệu KITTI gốc, kiểm tra hình học, xuất ảnh và CSV cho sáu xe của `000008`, và chuẩn bị trang duyệt mù cho lô 8 frame. Chạy `python -m unittest discover -s tests` để kiểm tra các ca hình học, phân loại và hiệu chỉnh.
+- Chưa có kết luận người duyệt trên frame pilot và lô đánh giá. Chưa xác nhận mẫu sạch, chưa chốt ngưỡng và chưa có kết luận về precision/recall trên ảnh thật. Không dùng điểm để tự điền kết luận duyệt.
+
+## Hiện vật prototype CVAT
+
+- [Prototype HTML](examples/cvat/kitti-2d-3d-consistency-checker.html), [CSV đối chiếu](examples/cvat/QC_000008_theo_do_sau.csv) và [ảnh K6](examples/cvat/K6-000008-doi-chieu.png) là hiện vật đối chiếu **CVAT với KITTI** của frame `000008`, không phải kết quả hay nhãn duyệt của checker KITTI gốc.

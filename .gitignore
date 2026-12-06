@@ -1,3 +1,12 @@
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Python runtime and local environment
+__pycache__/
+*.py[cod]
+/.venv/
+
+# Local review data, generated artifacts and installed agent skills
+/outputs/
+/.agents/skills/
