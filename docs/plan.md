@@ -2,6 +2,27 @@
 
 **Giai đoạn 1** kiểm tra cuboid 3D có chiếu lên đúng xe và khớp với bbox 2D trên từng ảnh camera trái hay không. **Giai đoạn 2** theo cùng xe qua nhiều frame để tìm đoạn có độ khớp bất thường. Ưu tiên hiện tại là hoàn thành pilot Python trên KITTI Object. Sản phẩm cuối dự kiến là HTML ngoại tuyến cho phép chọn xe, xem bằng chứng trên ảnh hoặc theo đoạn và ghi kết luận.
 
+## Trạng thái bàn giao — 08/12/2026
+
+### Đã thực hiện
+
+1. Xây dựng checker Python ngoại tuyến: đọc ba ZIP `image_2`, `label_2`, `calib`; lấy bbox 2D và cuboid 3D từ cùng dòng `Car`; chiếu tám đỉnh bằng `P2`; tính IoU, sai lệch biên và trạng thái `PASS`/`FLAG`/`REVIEW`. Mã nguồn ở `kitti_checker/`, hướng dẫn ở [README](../README.md). Năm kiểm thử tự động đạt.
+2. Hoàn thành mốc frame `000008`: sáu xe có overlay và CSV; 48 đỉnh khớp bản chuyển công thức KITTI devkit với sai khác tối đa `1,17 × 10⁻¹³ px`. Người duyệt kết luận K2/K4/K5/K6 `khớp`, K1/K3 `chưa đủ căn cứ`; không có `lệch rõ`. Tạo 44 biến thể lỗi từ bốn cặp `khớp`, ghi tại `outputs/000008/variants.csv`.
+3. Chuẩn bị và duyệt lô độc lập với IoU gồm tám frame / 36 xe, chia trước thành 19 xe hiệu chỉnh và 17 xe đánh giá (`outputs/batch/splits.csv`). Frame `004261` không có `Car`. CSV gộp do người duyệt cung cấp được lưu tại `outputs/batch/review.csv`; các quyết định đã được chuẩn hóa và đưa vào CSV của từng frame. Bản trước khi sửa mã nhầm `K31` nằm tại `outputs/batch/review.before-final-correction.csv`. Theo xác nhận cuối: `005748/K12` là `khớp`; `000956/K3` và `005748/K4`, `K5` là `chưa đủ căn cứ` vì người duyệt không thấy xe; dòng `005748/K31` bị bỏ vì gõ nhầm. Không suy đoán xe `K31` tương ứng dòng nào.
+4. Đã chạy `python -m kitti_checker evaluate --batch outputs/batch`. Tập hiệu chỉnh: **9 khớp, 10 chưa đủ căn cứ, 0 lệch rõ**. Tập đánh giá: **13 khớp, 4 chưa đủ căn cứ, 0 lệch rõ**. Tạo `outputs/batch/originals.csv`, `variants.csv` (242 biến thể từ 22 cặp khớp) và `report.json`. Trong tập hiệu chỉnh, IoU trung bình giảm khoảng `0,185 / 0,336 / 0,570` khi dịch X thêm `0,25 / 0,5 / 1 m`; quay yaw 180° gần như không đổi hình bao.
+
+### Chưa hoàn thành / giới hạn kết luận
+
+- **Chưa có ca lệch thật được xác nhận** trong hai tập, nên không thể tối ưu ngưỡng F1 và không thể báo precision, mismatch recall hay lợi ích xếp hạng IoU trên lỗi thật. `report.json` ghi `threshold`, `precision`, `mismatch_recall` là `null`. Vì chưa có ngưỡng, checker gán `REVIEW` cho mọi cặp trong báo cáo; `review_rate=1.0` ở đây **không** phải tỷ lệ mơ hồ của người duyệt (người duyệt có 14/36 cặp `chưa đủ căn cứ`). Không gọi kết quả này là mô hình đã phát hiện lỗi thật.
+- 242 biến thể chỉ đo độ nhạy IoU của lỗi tạo; chưa có tỷ lệ `FLAG` có nghĩa vì chưa hiệu chỉnh ngưỡng. Ca yaw 180° minh họa giới hạn của hộp bao 2D. Chưa xác minh chiều sâu/kích thước thật bằng LiDAR.
+- Lô tám frame là thử nghiệm quy trình nhỏ, chưa phải đánh giá trên toàn bộ 200 ảnh hay bộ KITTI Object. Giai đoạn 2 KITTI Tracking và HTML cuối dự án chưa làm.
+
+### Việc tiếp theo cho session mới
+
+1. Mở [README](../README.md) và kiểm tra các nguồn trong `outputs/000008/` và `outputs/batch/` (các thư mục `outputs/` bị `.gitignore`, hiện chỉ có trong workspace cục bộ). Đối chiếu `review.csv` gộp với từng CSV frame và `originals.csv`; nếu cần hồ sơ truy vết chính thức, thay mã reviewer `1`/`reviewer-1` bằng mã cá nhân thực và nhờ người thứ hai phân xử các ca bất đồng hoặc khó thấy.
+2. Lấy thêm frame **trước khi xem IoU**, chia hiệu chỉnh/đánh giá cấp frame và duyệt độc lập. Chỉ khi có ca `lệch rõ` thực sự trên ảnh gốc cùng ca `khớp` ở tập hiệu chỉnh mới chọn ngưỡng F1; không biến `chưa đủ căn cứ` thành `lệch rõ`, không dùng lỗi tạo hay tập đánh giá để chọn ngưỡng. Nếu vẫn không có ca lệch thật, giữ recall là N/A và báo riêng thay đổi IoU của lỗi tạo.
+3. Sau khi có ngưỡng, chạy lại checker/báo cáo, ghi số đếm báo nhầm, bỏ sót, tỷ lệ REVIEW và so ưu tiên IoU thấp với chọn ngẫu nhiên ở cùng ngân sách duyệt. Chỉ chuyển sang Giai đoạn 2 khi nghiệm thu rõ kết quả Giai đoạn 1 và chuẩn bị KITTI Tracking.
+
 ## 1. Bằng chứng để dùng một cặp nhãn làm mẫu chuẩn
 
 | Điều cần xác minh | Bằng chứng | Kết luận có thể ghi |

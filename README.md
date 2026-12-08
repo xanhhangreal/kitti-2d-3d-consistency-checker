@@ -106,7 +106,7 @@ Xe không che khuất, không cắt biên và có hộp hợp lệ được `PAS
 | --- | --- | --- |
 | **Hai nhãn có thuộc cùng một xe theo KITTI?** | Trong `training/label_2/000008.txt`, mỗi dòng `Car` chứa cả bbox 2D lẫn kích thước, vị trí và góc quay 3D. Ví dụ K6 lấy cả hai nhãn từ dòng 6, không ghép theo IoU và không dùng CVAT. | Đã xác nhận cách ghép cặp theo nhãn gốc cho cả sáu xe. |
 | **Checker có chiếu đúng cuboid?** | Ca tính tay cho `(60, 50)` px. Trên ảnh thật, đối chiếu đủ 48 đỉnh với bản chuyển công thức độc lập từ KITTI devkit; sai khác lớn nhất `1,17 × 10⁻¹³ px`. Chi tiết từng đỉnh nằm trong `outputs/000008/projection_verification.csv`. | Đã kiểm chứng phép triển khai trên frame này. Đây là so sánh hai cách tính, không phải sai số so với các đỉnh được gán nhãn độc lập trên ảnh. |
-| **Hai nhãn có bám xe thật trên ảnh?** | Xem ảnh gốc và bật từng lớp ở `outputs/000008/review/index.html`. Tìm đúng xe và xem bbox có bao phần thân nhìn thấy, khung dây có nằm quanh cùng chiếc xe hay lệch sang xe/vùng nền bên cạnh. | Overlay và số đo là bằng chứng để duyệt. Chưa có kết luận độc lập trong `outputs/000008/review/review.csv`, nên chưa xác nhận cặp nào là mẫu sạch. |
+| **Hai nhãn có bám xe thật trên ảnh?** | Người duyệt xem ảnh gốc, bật riêng các lớp ở `outputs/000008/review/index.html`, rồi ghi kết luận và lý do tại `outputs/000008/review/review.csv`. | K2/K4/K5/K6 được đánh dấu `khớp`; K1/K3 `chưa đủ căn cứ`. Đây là kết luận duyệt trên ảnh trái, không phải chứng minh chiều sâu 3D. |
 
 Nếu đang duyệt ảnh, ghi kết luận ở [Bước 5.1](#51-duyệt-mốc-một-ảnh) trước khi mở bảng điểm dưới đây.
 
@@ -128,7 +128,7 @@ Kết quả từ `python -m kitti_checker check --frame 000008` với ảnh trá
 
 Trên overlay, cả bbox 2D và khung dây của K5 nằm quanh xe tối màu ở xa; hai lớp của K6 nằm quanh xe màu xám bên phải, ngay phía sau xe K3 trong ảnh. Đây là quan sát sơ bộ khi xem overlay, không thay cho lượt duyệt độc lập. K1 có IoU cao nhất dù bị cắt biên nhiều: sau khi cắt hai hộp theo biên ảnh, IoU chỉ đo độ trùng của phần còn lại.
 
-**Kết luận:** cả sáu hình bao chiếu gần trùng bbox KITTI trên ảnh trái. K5/K6 là hai ứng viên ưu tiên duyệt, không phải cặp đã `PASS` hay đã được xác nhận sạch. Độ khớp 2D không xác nhận chiều sâu, kích thước hay góc quay thật; muốn kiểm tra các đại lượng đó cần thêm bằng chứng 3D độc lập, chẳng hạn điểm LiDAR trên xe.
+**Kết luận:** cả sáu hình bao chiếu gần trùng bbox KITTI trên ảnh trái. Sau lượt duyệt, K5/K6 là hai cặp được đánh dấu `khớp` đồng thời đủ điều kiện không che khuất/cắt biên; trạng thái tự động vẫn là `REVIEW` vì chưa hiệu chỉnh ngưỡng. Độ khớp 2D không xác nhận chiều sâu, kích thước hay góc quay thật; muốn kiểm tra các đại lượng đó cần thêm bằng chứng 3D độc lập, chẳng hạn điểm LiDAR trên xe.
 
 </details>
 
@@ -169,7 +169,9 @@ Recall lấy mọi ca `lệch rõ` làm mẫu số, kể cả ca được checke
 ### Trạng thái nghiệm thu
 
 - Đã đọc dữ liệu KITTI gốc, kiểm tra hình học, xuất ảnh và CSV cho sáu xe của `000008`, và chuẩn bị trang duyệt mù cho lô 8 frame. Chạy `python -m unittest discover -s tests` để kiểm tra các ca hình học, phân loại và hiệu chỉnh.
-- Chưa có kết luận người duyệt trên frame pilot và lô đánh giá. Chưa xác nhận mẫu sạch, chưa chốt ngưỡng và chưa có kết luận về precision/recall trên ảnh thật. Không dùng điểm để tự điền kết luận duyệt.
+- Người duyệt đã ghi kết luận cho **sáu xe** của frame pilot: K2/K4/K5/K6 `khớp`, K1/K3 `chưa đủ căn cứ`, không có ca `lệch rõ`. Các lý do và bản CSV gốc trước khi chuẩn hóa cú pháp được giữ tại `outputs/000008/review/` (dữ liệu cục bộ, không đưa lên Git). `reviewer-1` là mã tạm cho người duyệt; thay bằng tên hoặc mã cá nhân nếu cần hồ sơ truy vết chính thức. K5/K6 là hai cặp `khớp` đồng thời không che khuất và không cắt biên; K2/K4 được người duyệt đánh dấu `khớp` nhưng checker vẫn giữ `REVIEW` vì `occluded=1`.
+- Đã chạy `python -m kitti_checker stress --frame 000008` trên bốn cặp `khớp`, tạo **44 biến thể** (11 phép đổi mỗi xe) trong `outputs/000008/variants.csv`. Mọi biến thể đều chiếu hợp lệ. IoU trung bình giảm `0,1822` khi dịch X `+0,25 m`, `0,3359` khi dịch X `+0,5 m`, và `0,5787` khi dịch X `+1 m`; quay yaw `180°` gần như không đổi IoU do hình bao đối xứng. Đây là độ nhạy của phép đo trên lỗi tạo, **không phải** tỷ lệ phát hiện lỗi thật.
+- Đã duyệt đủ lô **8 frame / 36 xe**. Tập hiệu chỉnh có 9 `khớp`, 10 `chưa đủ căn cứ`; tập đánh giá có 13 `khớp`, 4 `chưa đủ căn cứ`; cả hai tập có **0 `lệch rõ`**. Đã chạy `python -m kitti_checker evaluate --batch outputs/batch` và tạo `originals.csv`, `variants.csv`, `report.json` tại `outputs/batch/`. Không có ca lệch thật được xác nhận, nên `threshold`, precision và mismatch recall là N/A (`null`); 100% trạng thái tự động `REVIEW` là do chưa có ngưỡng, không phải 100% người duyệt không chắc chắn. Đã tạo 242 biến thể lỗi từ 22 cặp `khớp`, nhưng chưa thể báo tỷ lệ cảnh báo theo ngưỡng. Xem [trạng thái bàn giao và việc tiếp theo](docs/plan.md#trạng-thái-bàn-giao--08122026); chưa nghiệm thu hiệu quả phát hiện lỗi thật hay Giai đoạn 2.
 
 ## Hiện vật prototype CVAT
 
