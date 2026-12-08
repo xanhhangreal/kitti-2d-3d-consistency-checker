@@ -27,7 +27,7 @@ def _valid_box(box: tuple[float, ...]) -> bool:
     return all(map(math.isfinite, box)) and left < right and top < bottom
 
 
-def _clip(box: tuple[float, ...], width: int, height: int) -> tuple[float, ...]:
+def clip_box(box: tuple[float, ...], width: int, height: int) -> tuple[float, ...]:
     return tuple(min(max(value, 0), bound)
                  for value, bound in zip(box, (width - 1, height - 1) * 2))
 
@@ -49,8 +49,8 @@ def measure(car: Car, p2: np.ndarray, width: int, height: int) -> Measurement:
     except ProjectionError as exc:
         return Measurement(geometry_reason=str(exc))
     projection = envelope(corners)
-    gt = _clip(car.bbox_2d, width, height)
-    clipped_projection = _clip(projection, width, height)
+    gt = clip_box(car.bbox_2d, width, height)
+    clipped_projection = clip_box(projection, width, height)
     if not _valid_box(car.bbox_2d) or not _valid_box(gt):
         return Measurement(corners, projection, geometry_reason="invalid_or_empty_bbox_2d")
     if not _valid_box(clipped_projection):

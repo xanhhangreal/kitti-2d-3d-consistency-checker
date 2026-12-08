@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import random
 import re
+from collections.abc import Iterable
 
 from .dataset import load_frame, training_ids
 from .labels import Car, parse_cars, parse_p2
@@ -33,19 +34,26 @@ class Reviewed:
         return self.frame_id, self.car.object_id
 
 
-def prepare_sample(root: Path, output: Path, calibration: int, evaluation: int, seed: int) -> None:
+def prepare_sample(root: Path, output: Path, calibration: int, evaluation: int, seed: int,
+                   exclude_batches: Iterable[Path] = ()) -> None:
     if calibration <= 0 or evaluation <= 0:
         raise ValueError("Both split sizes must be positive")
-    population = [frame_id for frame_id in training_ids(root) if frame_id != "000008"]
+    excluded = {"000008"}
+    for batch in exclude_batches:
+        excluded.update(read_splits(batch / "splits.csv"))
+    population = [frame_id for frame_id in training_ids(root) if frame_id not in excluded]
     if calibration + evaluation > len(population):
-        raise ValueError(f"Only {len(population)} matched training frames are available (excluding pilot 000008)")
+        raise ValueError(f"Only {len(population)} matched training frames remain after exclusions")
     ids = random.Random(seed).sample(population, calibration + evaluation)
     assignment = dict(zip(ids, [SPLITS[0]] * calibration + [SPLITS[1]] * evaluation))
-    output.mkdir(parents=True, exist_ok=True)
     manifest = output / "splits.csv"
     expected = {frame_id: (split, seed) for frame_id, split in assignment.items()}
-    if manifest.exists() and read_splits(manifest) != expected:
-        raise ValueError("Output already has a different split manifest; choose another --out")
+    if manifest.exists():
+        if read_splits(manifest) != expected:
+            raise ValueError("Output already has a different split manifest; choose another --out")
+    elif output.exists() and any(output.iterdir()):
+        raise ValueError("Output directory is not empty and has no split manifest; choose another --out")
+    output.mkdir(parents=True, exist_ok=True)
     for frame_id in ids:
         frame = load_frame(root, frame_id)
         write_blind_review(frame, parse_cars(frame.labels), parse_p2(frame.calibration),
@@ -113,6 +121,9 @@ def select_threshold(entries: list[Reviewed]) -> float | None:
         return None
     candidates = sorted((row for row in entries if eligible(row.car, row.result)),
                         key=lambda row: row.result.iou)
+    if (not any(row.verdict == MISMATCH and row.result.iou < 1 for row in candidates)
+            or not any(row.verdict == CLEAN for row in candidates)):
+        return None  # No usable positive/negative pair under the classifier's eligibility rule.
     best = (0.0, 0, 0.0)
     tp = fp = flags = 0
     for score, group in groupby(candidates, key=lambda row: row.result.iou):
@@ -142,6 +153,8 @@ def summary(entries: list[Reviewed], threshold: float | None) -> dict:
     ranked = sum(row.verdict == MISMATCH for row in pool[:budget])
     random_expected = budget * positives_in_pool / len(pool) if pool else 0.0
     return {"pairs": len(entries), "confirmed_mismatches": len(positives),
+            "ineligible_confirmed_mismatches": sum(
+                not eligible(row.car, row.result) for row in positives),
             "unconfirmed": sum(row.verdict == UNCERTAIN for row in entries),
             "true_flags": tp, "false_flags": len(false_alarms),
             "precision": _ratio(tp, tp + len(false_alarms)) if threshold is not None else None,

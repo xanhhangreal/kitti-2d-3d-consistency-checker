@@ -2,8 +2,9 @@ import argparse
 from pathlib import Path
 from zipfile import BadZipFile
 
+from .batch_scan import scan_batch
 from .dataset import load_frame
-from .evaluation import prepare_sample, run_evaluation, run_stress
+from .evaluation import prepare_sample, read_splits, run_evaluation, run_stress
 from .labels import parse_cars, parse_p2
 from .pilot import write_pilot
 from .reference import verify_projection
@@ -32,17 +33,32 @@ def main() -> None:
     sample.add_argument("--evaluation", type=int, required=True)
     sample.add_argument("--seed", type=int, required=True)
     sample.add_argument("--out", type=Path, default=Path("outputs/batch"))
+    sample.add_argument("--exclude-batch", type=Path, action="append", default=[],
+                        help="Exclude frames in a prior batch's splits.csv (repeatable)")
     evaluate = commands.add_parser("evaluate", help="Fit a threshold on the calibration split and evaluate")
     evaluate.add_argument("--batch", type=Path, default=Path("outputs/batch"))
+    scan = commands.add_parser("scan", help="Scan a batch and export flagged images for CVAT QC")
+    selection = scan.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--frames", nargs="+", metavar="ID", help="Six-digit KITTI frame IDs")
+    selection.add_argument("--manifest", type=Path, help="Split manifest containing the frames to scan")
+    scan.add_argument("--threshold", type=float, required=True, help="Operational IoU threshold in [0, 1]")
+    scan.add_argument("--out", type=Path, required=True, help="New directory for CSV and CVAT output")
     args = parser.parse_args()
     try:
         if args.command == "sample":
-            prepare_sample(args.dataset, args.out, args.calibration, args.evaluation, args.seed)
+            prepare_sample(args.dataset, args.out, args.calibration, args.evaluation, args.seed,
+                           args.exclude_batch)
             print(f"Blind reviews and split manifest: {args.out}")
             return
         if args.command == "evaluate":
             run_evaluation(args.dataset, args.batch)
             print(args.batch / "report.json")
+            return
+        if args.command == "scan":
+            frame_ids = list(read_splits(args.manifest)) if args.manifest else args.frames
+            counts = scan_batch(args.dataset, args.out, frame_ids, args.threshold)
+            print(f"{len(frame_ids)} frames: {counts['flag']} FLAG, {counts['review']} REVIEW, "
+                  f"{counts['pass']} PASS, {counts['no_car']} NO_CAR: {args.out}")
             return
         if args.command in ("check", "stress"):
             if args.threshold is not None and not 0 <= args.threshold <= 1:

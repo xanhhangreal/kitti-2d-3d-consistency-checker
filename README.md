@@ -2,7 +2,7 @@
 
 Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép cặp của xe **Car** trong KITTI Object. Mục tiêu là xếp ưu tiên các cặp có khả năng lệch để người duyệt kiểm tra nhanh trên ảnh.
 
-## Phạm vi v1.0.0
+## Phạm vi checker hiện tại
 
 - Chạy ngoại tuyến trên CPU bằng Python, NumPy và OpenCV; không cần huấn luyện mô hình.
 - Dùng `label_2` làm nguồn cặp tham chiếu và ma trận `P2` để chiếu cuboid trong hệ camera lên ảnh trái.
@@ -156,7 +156,25 @@ python -m kitti_checker evaluate --batch outputs/batch
 
 `sample` lấy mẫu từ giao của ba nguồn `training`, không đọc điểm để chọn mẫu, loại riêng frame pilot `000008`, và ghi phân nhóm cấp **frame** vào `splits.csv` trước khi tạo lỗi. Cỡ trên là lô nhỏ để kiểm tra quy trình, không dùng để tuyên bố hiệu quả tổng quát. Với seed 44 đã chuẩn bị **8 frame / 36 xe**: 4 frame hiệu chỉnh (19 xe) và 4 frame đánh giá (17 xe). Frame không có `Car` giữ nguyên trong danh sách, CSV chỉ có tiêu đề. Tăng cỡ mẫu tùy ngân sách; dùng `--out` khác để không ghi đè lô cũ. Bản gốc và mọi biến thể luôn ở cùng tập.
 
-`evaluate` kiểm tra đủ quyết định và lý do, chọn ngưỡng IoU tối đa F1 từ **nhãn đã xác nhận trên ảnh gốc của tập hiệu chỉnh**, ưu tiên ít `FLAG` hơn nếu hòa, rồi giữ nguyên ngưỡng cho tập đánh giá. Không dùng nhãn đánh giá hoặc ca lỗi tạo để chọn ngưỡng. Cần cả ca `khớp` và `lệch rõ` trên tập hiệu chỉnh; nếu thiếu một loại, ngưỡng là `null`, precision/recall chưa tính được, nhưng vẫn có thay đổi IoU cho lỗi tạo trên cặp sạch.
+Để chuẩn bị **lô bổ sung không trùng lô seed 44**, dùng `--exclude-batch` với manifest đã duyệt; có thể lặp tùy chọn này cho nhiều lô cũ. Lệnh vẫn lấy mẫu ngẫu nhiên theo frame, độc lập với IoU và không tự loại frame không có `Car`. `splits.csv` của lô mới ghi đúng frame, tập và seed để kiểm tra lại. Ví dụ lô 12 + 12 frame:
+
+```powershell
+python -m kitti_checker sample --calibration 12 --evaluation 12 --seed 45 --exclude-batch outputs/batch --out outputs/batch-45
+```
+
+`sample` báo lỗi **trước khi ghi** nếu số frame còn lại không đủ, manifest ở thư mục đầu ra không khớp, hoặc thư mục đầu ra đã có dữ liệu nhưng chưa có `splits.csv`. Khi chạy lại cùng seed và cùng manifest loại trừ, `review.csv` đã điền không bị ghi đè. Giữ lô mới độc lập và duyệt các ảnh tại `outputs/batch-45/index.html` trước khi chạy `evaluate`; không dùng các ảnh này để điều chỉnh kết luận của lô cũ. Nếu chưa có ca `lệch rõ` đã xác nhận, ngưỡng và precision/recall vẫn là N/A.
+
+**Lô tiếp theo đã chuẩn bị (seed 46):** sau khi hoàn tất seed 45, đã chạy lệnh dưới đây để tạo **24 frame mới, không trùng pilot/seed 44/seed 45**. Có 69 dòng `Car`; năm frame `007308`, `003295`, `007075`, `004247`, `000251` không có `Car` và CSV duyệt của chúng chỉ có header. Mở `outputs/batch-46/index.html`, xem ảnh/lớp riêng trước khi xem IoU, rồi điền `review.csv` **trong thư mục `review/` của từng frame có Car**. Giữ nguyên các file của lô cũ và chưa chạy `evaluate` cho seed 46 khi còn dòng trống.
+
+```powershell
+python -m kitti_checker sample --calibration 12 --evaluation 12 --seed 46 --exclude-batch outputs/batch --exclude-batch outputs/batch-45 --out outputs/batch-46
+# Sau khi điền đủ 69 kết luận theo frame:
+python -m kitti_checker evaluate --batch outputs/batch-46
+```
+
+`outputs/` bị Git bỏ qua; lô đã tạo và kết luận duyệt chỉ nằm ở workspace cục bộ, không đi theo bản push Git.
+
+`evaluate` kiểm tra đủ quyết định và lý do, chọn ngưỡng IoU tối đa F1 từ **nhãn đã xác nhận trên ảnh gốc của tập hiệu chỉnh**, ưu tiên ít `FLAG` hơn nếu hòa, rồi giữ nguyên ngưỡng cho tập đánh giá. Không dùng nhãn đánh giá hoặc ca lỗi tạo để chọn ngưỡng. Cần cả ca `khớp` và `lệch rõ` **đủ điều kiện tự động** (`occluded=0`, `truncated=0`, IoU hợp lệ) trên tập hiệu chỉnh; nếu thiếu một loại, ngưỡng là `null`, precision/recall chưa tính được, nhưng vẫn có thay đổi IoU cho lỗi tạo trên cặp sạch. Ca `lệch rõ` bị che/cắt biên vẫn được ghi nhận là lỗi người duyệt phát hiện, nhưng luôn nhận `REVIEW` theo quy tắc hiện tại và không thể tự nó hiệu chỉnh ngưỡng.
 
 | Kết quả trong `outputs/batch/` | Cách đọc |
 | --- | --- |
@@ -172,6 +190,18 @@ Recall lấy mọi ca `lệch rõ` làm mẫu số, kể cả ca được checke
 - Người duyệt đã ghi kết luận cho **sáu xe** của frame pilot: K2/K4/K5/K6 `khớp`, K1/K3 `chưa đủ căn cứ`, không có ca `lệch rõ`. Các lý do và bản CSV gốc trước khi chuẩn hóa cú pháp được giữ tại `outputs/000008/review/` (dữ liệu cục bộ, không đưa lên Git). `reviewer-1` là mã tạm cho người duyệt; thay bằng tên hoặc mã cá nhân nếu cần hồ sơ truy vết chính thức. K5/K6 là hai cặp `khớp` đồng thời không che khuất và không cắt biên; K2/K4 được người duyệt đánh dấu `khớp` nhưng checker vẫn giữ `REVIEW` vì `occluded=1`.
 - Đã chạy `python -m kitti_checker stress --frame 000008` trên bốn cặp `khớp`, tạo **44 biến thể** (11 phép đổi mỗi xe) trong `outputs/000008/variants.csv`. Mọi biến thể đều chiếu hợp lệ. IoU trung bình giảm `0,1822` khi dịch X `+0,25 m`, `0,3359` khi dịch X `+0,5 m`, và `0,5787` khi dịch X `+1 m`; quay yaw `180°` gần như không đổi IoU do hình bao đối xứng. Đây là độ nhạy của phép đo trên lỗi tạo, **không phải** tỷ lệ phát hiện lỗi thật.
 - Đã duyệt đủ lô **8 frame / 36 xe**. Tập hiệu chỉnh có 9 `khớp`, 10 `chưa đủ căn cứ`; tập đánh giá có 13 `khớp`, 4 `chưa đủ căn cứ`; cả hai tập có **0 `lệch rõ`**. Đã chạy `python -m kitti_checker evaluate --batch outputs/batch` và tạo `originals.csv`, `variants.csv`, `report.json` tại `outputs/batch/`. Không có ca lệch thật được xác nhận, nên `threshold`, precision và mismatch recall là N/A (`null`); 100% trạng thái tự động `REVIEW` là do chưa có ngưỡng, không phải 100% người duyệt không chắc chắn. Đã tạo 242 biến thể lỗi từ 22 cặp `khớp`, nhưng chưa thể báo tỷ lệ cảnh báo theo ngưỡng. Xem [trạng thái bàn giao và việc tiếp theo](docs/plan.md#trạng-thái-bàn-giao--08122026); chưa nghiệm thu hiệu quả phát hiện lỗi thật hay Giai đoạn 2.
+- Đã nhập kết luận của **lô seed 45: 24 frame / 92 xe** từ hai CSV người duyệt vào CSV theo frame và chạy `python -m kitti_checker evaluate --batch outputs/batch-45`. Tập hiệu chỉnh: **16 `khớp`, 14 `chưa đủ căn cứ`, 0 `lệch rõ`**; tập đánh giá: **27 `khớp`, 35 `chưa đủ căn cứ`, 0 `lệch rõ`**. Hai dòng `Nhãn sai` trong CSV nguồn (`002230/K4,K9`) đã được người dùng đính chính: nhãn đúng nhưng bị che khuất nhiều nên không thể xác định chắc trên ảnh. Bản chuẩn cuối cùng ghi `chưa đủ căn cứ`; cả hai vẫn tự động `REVIEW`. `threshold`, precision và mismatch recall vẫn N/A. Tạo 473 biến thể từ 43 cặp `khớp`; kiểm thử hiện tại đạt 7/7. Bản `review.csv` thứ nhất đã mất một phần dấu tiếng Việt ngay ở byte nguồn; không tự khôi phục lý do. Xem [biên bản lô seed 45](docs/batch-45-review.md) để biết nguồn và kết quả đánh giá.
+- Đã chuẩn bị lô duyệt mù seed 46 gồm **24 frame/69 xe**; chưa có verdict, chưa đánh giá. Bước cần người duyệt thực hiện được nêu ở trên. Không dùng điểm của lô này trước khi chốt kết luận ảnh gốc.
+
+### Quét ứng viên riêng cho QC (không dùng để hiệu chỉnh hoặc đánh giá)
+
+Lệnh `scan` dùng ngưỡng IoU **operational do người chạy cung cấp** để tìm ảnh cần xem, không phải ngưỡng F1 đã hiệu chỉnh. Nó ghi `frames.csv`, `objects.csv`, `scan.json` và, khi có `FLAG`, `cvat-images.zip`, `cvat-annotations.xml`, `cvat-labels.json` trong thư mục đầu ra mới. Các hộp 2D và hộp bao hình chiếu được ghép bằng `cvat_group_id`; chỉ ảnh có `FLAG` được đưa vào ZIP. Có thể tạo task CVAT bằng ZIP ảnh, định nghĩa ba label theo JSON rồi nhập XML ở định dạng [CVAT for images](https://docs.cvat.ai/docs/dataset_management/formats/format-cvat/). Chưa xác minh việc nhập trên một CVAT server thực tế.
+
+```powershell
+python -m kitti_checker scan --frames 000008 004261 --threshold 0.99 --out outputs/scan-smoke-99
+```
+
+Đây **chỉ là smoke test**: `000008` có hai `FLAG` (K5/K6) dù cả hai đã được người duyệt xác nhận `khớp`; `004261` không có `Car`. Do đó không gọi `0.99` là ngưỡng chuẩn và không suy precision/recall từ lần quét này. **Không quét seed 46 trước khi người duyệt ghi verdict mù.** Nếu dùng `scan` để tìm ứng viên mới, giữ tập đó tách biệt với calibration/evaluation và duyệt từng ảnh trước khi coi một ca là lệch thật.
 
 ## Hiện vật prototype CVAT
 
