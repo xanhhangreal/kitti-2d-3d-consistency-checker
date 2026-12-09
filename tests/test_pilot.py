@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from kitti_checker.dataset import Frame
 from kitti_checker.evaluation import CLEAN, MISMATCH, UNCERTAIN, Reviewed, perturbations, prepare_sample, read_splits, select_threshold, summary
 from kitti_checker.labels import Car, parse_cars, parse_p2
 from kitti_checker.projection import ProjectionError, project_car, project_points
@@ -114,3 +115,42 @@ class PilotTests(unittest.TestCase):
                     prepare_sample(base, output, 2, 2, 45)
                 load.assert_not_called()
             self.assertEqual(marker.read_text(encoding="utf-8"), "keep")
+
+    def test_interrupted_sample_reuses_manifest_and_preserves_review(self):
+        with TemporaryDirectory() as directory:
+            base = Path(directory)
+            output = base / "sample"
+            frames = {
+                frame_id: Frame(frame_id, np.zeros((100, 100, 3), dtype=np.uint8),
+                                "Car 0 0 0 25 25 75 50 2 2 4 0 0 9 0\n",
+                                "P2: 100 0 50 0 0 100 50 0 0 0 1 0\n", {})
+                for frame_id in ("000001", "000002")
+            }
+            with (patch("kitti_checker.evaluation.training_ids", return_value=list(frames)),
+                  patch("kitti_checker.evaluation.load_frame") as load):
+                saved = []
+
+                def interrupt(_, frame_id):
+                    if saved:
+                        raise OSError("simulated interruption")
+                    saved.append(frame_id)
+                    return frames[frame_id]
+
+                load.side_effect = interrupt
+                with self.assertRaisesRegex(OSError, "simulated interruption"):
+                    prepare_sample(base, output, 1, 1, 45)
+                manifest = output / "splits.csv"
+                assignment = read_splits(manifest)
+                self.assertEqual(set(assignment), set(frames))
+                self.assertFalse((output / "index.html").exists())
+                review = output / saved[0] / "review" / "review.csv"
+                verdict = f"frame_id,object_id,verdict,reason,reviewer\n{saved[0]},1,{CLEAN},ok,test\n"
+                review.write_text(verdict, encoding="utf-8")
+
+                load.side_effect = lambda _, frame_id: frames[frame_id]
+                prepare_sample(base, output, 1, 1, 45)
+                self.assertEqual(read_splits(manifest), assignment)
+                self.assertEqual(review.read_text(encoding="utf-8"), verdict)
+                self.assertTrue((output / "index.html").is_file())
+                for frame_id in frames:
+                    self.assertTrue((output / frame_id / "review" / "review.csv").is_file())

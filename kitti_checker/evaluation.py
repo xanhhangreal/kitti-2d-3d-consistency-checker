@@ -51,18 +51,20 @@ def prepare_sample(root: Path, output: Path, calibration: int, evaluation: int, 
     if manifest.exists():
         if read_splits(manifest) != expected:
             raise ValueError("Output already has a different split manifest; choose another --out")
-    elif output.exists() and any(output.iterdir()):
-        raise ValueError("Output directory is not empty and has no split manifest; choose another --out")
-    output.mkdir(parents=True, exist_ok=True)
-    for frame_id in ids:
-        frame = load_frame(root, frame_id)
-        write_blind_review(frame, parse_cars(frame.labels), parse_p2(frame.calibration),
-                           output / frame_id / "review")
-    if not manifest.exists():
+    else:
+        if output.exists() and any(output.iterdir()):
+            raise ValueError("Output directory is not empty and has no split manifest; choose another --out")
+        output.mkdir(parents=True, exist_ok=True)
+        # Record the assignment before rendering so an interrupted run can resume
+        # without resampling or adopting a partially prepared directory blindly.
         with manifest.open("x", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(("frame_id", "split", "seed"))
             writer.writerows((frame_id, split, seed) for frame_id, split in assignment.items())
+    for frame_id in ids:
+        frame = load_frame(root, frame_id)
+        write_blind_review(frame, parse_cars(frame.labels), parse_p2(frame.calibration),
+                           output / frame_id / "review")
     sections = []
     for split, title in zip(SPLITS, ("Hiệu chỉnh", "Đánh giá")):
         links = "\n".join(f'<li><a href="{frame_id}/review/index.html">{frame_id}</a></li>'
