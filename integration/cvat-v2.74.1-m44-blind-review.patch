@@ -1,0 +1,597 @@
+diff --git a/cvat-ui/src/components/annotation-page/top-bar/m44-blind-review.tsx b/cvat-ui/src/components/annotation-page/top-bar/m44-blind-review.tsx
+new file mode 100644
+index 0000000..cdafebc
+--- /dev/null
++++ b/cvat-ui/src/components/annotation-page/top-bar/m44-blind-review.tsx
+@@ -0,0 +1,277 @@
++// SPDX-License-Identifier: MIT
++
++import React, { useEffect, useRef, useState } from 'react';
++import { useSelector } from 'react-redux';
++import {
++    Alert, Button, Checkbox, Input, Modal, Select, Space, Spin, Typography,
++} from 'antd';
++import { getCore, Job } from 'cvat-core-wrapper';
++import { CombinedState } from 'reducers';
++
++type Point = [number, number];
++type Box = [number, number, number, number];
++interface ReviewCase {
++    case_id: string;
++    batch: string;
++    frame_id: string;
++    cuboid_id: string | null;
++    object_id: string | null;
++    suggested_object_id: string | null;
++}
++interface ReviewFrame {
++    frameId: string;
++    number: number;
++    width: number;
++    height: number;
++    bboxes: { id: string; box: Box }[];
++    projections: { id: string; box: Box; lines: [Point, Point][] }[];
++    cases: ReviewCase[];
++}
++interface Verdict {
++    case_id: string;
++    verdict: string;
++    reason: string;
++}
++interface Packet {
++    fingerprint: string;
++    reviewer: string;
++    frames: ReviewFrame[];
++    verdicts: Verdict[];
++}
++
++const verdictOptions = ['khớp', 'lệch rõ', 'chưa đủ căn cứ'].map((value) => ({ value, label: value }));
++const csvFields = [
++    'case_id', 'batch', 'frame_id', 'cuboid_id', 'object_id', 'suggested_object_id', 'verdict', 'reason', 'reviewer',
++] as const;
++
++async function requestReview<T>(job: Job, org: string, upload: boolean, data?: object): Promise<T> {
++    const url = `/api/jobs/${job.id}/m44-review${upload ? '/packet' : ''}`;
++    const response = await getCore().server.request(url, { method: data ? 'PUT' : 'GET', data, params: { org } });
++    return response.data as T;
++}
++
++function ReviewImage({ job, frame, selected, all, boxes, cuboids }: {
++    job: Job; frame: ReviewFrame; selected?: ReviewCase; all: boolean; boxes: boolean; cuboids: boolean;
++}): JSX.Element {
++    const canvas = useRef<HTMLCanvasElement>(null);
++    const [image, setImage] = useState<ImageBitmap | null>(null);
++    const [error, setError] = useState('');
++
++    useEffect(() => {
++        let current = true;
++        setImage(null);
++        setError('');
++        job.frames.contextImage(frame.number).then((images) => {
++            if (!current) return;
++            const matching = Object.entries(images).filter(([name]) => {
++                const stem = name.split(/[\\/]/).pop()?.replace(/\.[a-z0-9]+$/i, '');
++                return stem === frame.frameId && !/(?:^|[\\/])image_0?[013](?:[\\/]|$)/i.test(name);
++            });
++            const left = matching.filter(([name]) => /(?:^|[\\/])image_0?2(?:[\\/]|$)/i.test(name));
++            const candidates = left.length ? left : matching;
++            if (candidates.length !== 1) throw new Error('Không xác định được ảnh camera trái duy nhất.');
++            const bitmap = candidates[0][1];
++            if (bitmap.width !== frame.width || bitmap.height !== frame.height) {
++                throw new Error('Kích thước ảnh context không khớp với gói duyệt.');
++            }
++            setImage(bitmap);
++        }).catch((issue: unknown) => {
++            if (current) setError(String(issue));
++        });
++        return () => { current = false; };
++    }, [job, frame]);
++
++    useEffect(() => {
++        const context = canvas.current?.getContext('2d');
++        if (!image || !context) return;
++        context.drawImage(image, 0, 0);
++        context.lineWidth = 2;
++        context.font = 'bold 14px sans-serif';
++        const label = (id: string, x: number, y: number): void => {
++            context.fillStyle = String(context.strokeStyle);
++            context.fillText(id, Math.max(2, x + 3), Math.max(15, y));
++        };
++        if (boxes) {
++            context.strokeStyle = '#36ee79';
++            context.setLineDash([5, 3]);
++            for (const { id, box: [x1, y1, x2, y2] } of frame.bboxes) {
++                if (!all && selected?.object_id !== id) continue;
++                context.strokeRect(x1, y1, x2 - x1, y2 - y1);
++                label(id, x1, y1 - 3);
++            }
++            context.setLineDash([]);
++        }
++        if (cuboids) {
++            context.strokeStyle = '#58d8ff';
++            for (const { id, box, lines } of frame.projections) {
++                if ((!all && selected?.cuboid_id !== id) || box[2] <= box[0] || box[3] <= box[1]) continue;
++                context.beginPath();
++                for (const [start, end] of lines) {
++                    context.moveTo(...start);
++                    context.lineTo(...end);
++                }
++                context.stroke();
++                label(id, box[0], box[1] + 15);
++            }
++        }
++    }, [image, frame, selected, all, boxes, cuboids]);
++
++    if (error) return <Alert type='error' message={error} />;
++    return (
++        <Spin spinning={!image}>
++            <canvas ref={canvas} width={frame.width} height={frame.height}
++                aria-label='Ảnh camera trái và lớp phủ M44' style={{ width: '100%', display: 'block' }}
++            />
++        </Spin>
++    );
++}
++
++function exportVerdicts(packet: Packet): void {
++    const byId = new Map(packet.verdicts.map((row) => [row.case_id, row]));
++    const quote = (value: string | null): string => `"${(value ?? '').replaceAll('"', '""')}"`;
++    const rows = packet.frames.flatMap((frame) => frame.cases).flatMap((item) => {
++        const verdict = byId.get(item.case_id);
++        if (!verdict) return [];
++        const row = { ...item, ...verdict, reviewer: packet.reviewer };
++        return [csvFields.map((field) => quote(row[field])).join(',')];
++    });
++    const content = ['\ufeff', csvFields.join(','), '\r\n', rows.join('\r\n'), '\r\n'];
++    const address = URL.createObjectURL(new Blob(content, { type: 'text/csv;charset=utf-8' }));
++    const anchor = window.document.createElement('a');
++    anchor.href = address;
++    anchor.download = 'M44-review-verdicts.csv';
++    anchor.click();
++    window.setTimeout(() => URL.revokeObjectURL(address), 1000);
++}
++
++export default function M44BlindReview({ job }: { job: Job }): JSX.Element {
++    const org = useSelector((state: CombinedState) => state.organizations.current?.slug ?? '');
++    const [open, setOpen] = useState(false);
++    const [packet, setPacket] = useState<Packet | null>(null);
++    const [index, setIndex] = useState(0);
++    const [caseId, setCaseId] = useState('');
++    const [verdict, setVerdict] = useState('');
++    const [reason, setReason] = useState('');
++    const [all, setAll] = useState(false);
++    const [boxes, setBoxes] = useState(true);
++    const [cuboids, setCuboids] = useState(true);
++    const [error, setError] = useState('');
++    const [busy, setBusy] = useState(false);
++    const frame = packet?.frames[index];
++    const selected = frame?.cases.find((item) => item.case_id === caseId);
++
++    function selectCase(next: string, value = packet): void {
++        setCaseId(next);
++        const saved = value?.verdicts.find((item) => item.case_id === next);
++        setVerdict(saved?.verdict ?? '');
++        setReason(saved?.reason ?? '');
++    }
++
++    function load(value: Packet | null): void {
++        setPacket(value);
++        setIndex(0);
++        selectCase(value?.frames[0]?.cases[0]?.case_id ?? '', value);
++    }
++
++    async function execute(action: () => Promise<void>): Promise<void> {
++        setBusy(true);
++        setError('');
++        try {
++            await action();
++        } catch (issue: unknown) {
++            setError(String(issue));
++        } finally {
++            setBusy(false);
++        }
++    }
++
++    return (
++        <>
++            <Button type='link' className='cvat-annotation-header-button' onClick={() => {
++                setOpen(true);
++                load(null);
++                void execute(async () => load(await requestReview<Packet | null>(job, org, false) || null));
++            }}
++            >
++                Duyệt mù M44
++            </Button>
++            <Modal title='Duyệt mù M44' width={1180} open={open} footer={null}
++                destroyOnClose closable={!busy} keyboard={!busy} maskClosable={false} onCancel={() => setOpen(false)}
++            >
++                <Space direction='vertical' style={{ width: '100%' }}>
++                    {error && <Alert type='error' message={error} />}
++                    {!packet && busy && <Spin />}
++                    {!packet && !busy && (
++                        <label>
++                            Gói duyệt M44 của job (JSON)
++                            <input type='file' accept='.json,application/json' onChange={(event) => {
++                                const file = event.currentTarget.files?.[0];
++                                event.currentTarget.value = '';
++                                if (file) void execute(async () => {
++                                    const payload = JSON.parse(await file.text());
++                                    load(await requestReview<Packet>(job, org, true, payload));
++                                });
++                            }}
++                            />
++                        </label>
++                    )}
++                    {packet && frame && (
++                        <>
++                            <Typography.Text type='secondary'>
++                                Nếu không xác định được hai nhãn thuộc cùng xe, chọn “chưa đủ căn cứ”.
++                                Kết luận áp dụng cho hình học trong gói đã nạp.
++                            </Typography.Text>
++                            <Space wrap>
++                                <Select aria-label='Frame KITTI' value={index} disabled={busy}
++                                    options={packet.frames.map((item, i) => ({ value: i, label: `KITTI ${item.frameId}` }))}
++                                    onChange={(next) => {
++                                        setIndex(next);
++                                        selectCase(packet.frames[next].cases[0]?.case_id ?? '');
++                                    }}
++                                />
++                                <Select aria-label='Ca cần duyệt' value={caseId || undefined} disabled={busy}
++                                    placeholder='Không có ca'
++                                    options={frame.cases.map((item) => ({ value: item.case_id,
++                                        label: `${item.case_id} · ${item.object_id ?? '—'} ↔ ${item.cuboid_id ?? '—'}` }))}
++                                    onChange={(next) => selectCase(next)}
++                                />
++                                <Checkbox checked={boxes} onChange={(event) => setBoxes(event.target.checked)}>BBox KITTI</Checkbox>
++                                <Checkbox checked={cuboids} onChange={(event) => setCuboids(event.target.checked)}>Cuboid chiếu</Checkbox>
++                                <Checkbox checked={all} onChange={(event) => setAll(event.target.checked)}>Hiện tất cả</Checkbox>
++                            </Space>
++                            <ReviewImage key={frame.number} job={job} frame={frame} selected={selected}
++                                all={all} boxes={boxes} cuboids={cuboids}
++                            />
++                            <Typography.Text>{`${packet.reviewer} · Đã lưu ${packet.verdicts.length}/${packet.frames.reduce(
++                                (count, item) => count + item.cases.length, 0,
++                            )} ca`}
++                            </Typography.Text>
++                            <Select aria-label='Kết luận' placeholder='Kết luận' value={verdict || undefined}
++                                disabled={busy || !selected} options={verdictOptions} onChange={setVerdict}
++                            />
++                            <Input.TextArea aria-label='Lý do' placeholder='Lý do cho kết luận' value={reason}
++                                maxLength={2000} disabled={busy || !selected} onChange={(event) => setReason(event.target.value)}
++                            />
++                            <Space>
++                                <Button type='primary' loading={busy} disabled={!selected || !verdict || !reason.trim()}
++                                    onClick={() => void execute(async () => {
++                                        const saved = await requestReview<Verdict>(job, org, false, {
++                                            fingerprint: packet.fingerprint, case_id: caseId, verdict, reason: reason.trim(),
++                                        });
++                                        setPacket((value) => value && ({ ...value,
++                                            verdicts: [...value.verdicts.filter((item) => item.case_id !== saved.case_id), saved] }));
++                                    })}
++                                >
++                                    Lưu kết luận
++                                </Button>
++                                <Button disabled={busy || !packet.verdicts.length} onClick={() => exportVerdicts(packet)}>
++                                    Tải CSV kết luận của tôi
++                                </Button>
++                            </Space>
++                        </>
++                    )}
++                </Space>
++            </Modal>
++        </>
++    );
++}
+diff --git a/cvat-ui/src/components/annotation-page/top-bar/right-group.tsx b/cvat-ui/src/components/annotation-page/top-bar/right-group.tsx
+index fc59a42..d39a7eb 100644
+--- a/cvat-ui/src/components/annotation-page/top-bar/right-group.tsx
++++ b/cvat-ui/src/components/annotation-page/top-bar/right-group.tsx
+@@ -21,6 +21,7 @@ import { m44Store } from 'utils/m44-store';
+ 
+ import MDEditor from '@uiw/react-md-editor';
+ import rehypeSanitize from 'rehype-sanitize';
++import M44BlindReview from './m44-blind-review';
+ 
+ interface Props {
+     showStatistics(): void;
+@@ -134,6 +135,9 @@ function RightGroup(props: Props): JSX.Element {
+                     Guide
+                 </Button>
+             )}
++            { jobInstance.dimension === DimensionType.DIMENSION_3D && (
++                <M44BlindReview key={jobInstance.id} job={jobInstance} />
++            )}
+             { jobInstance.dimension === DimensionType.DIMENSION_3D && (
+                 <Button
+                     type='link'
+diff --git a/cvat/apps/engine/m44_review.py b/cvat/apps/engine/m44_review.py
+new file mode 100644
+index 0000000..3f351ef
+--- /dev/null
++++ b/cvat/apps/engine/m44_review.py
+@@ -0,0 +1,161 @@
++# SPDX-License-Identifier: MIT
++
++import json
++from collections import Counter
++from hashlib import sha256
++from math import isfinite
++from pathlib import PurePosixPath
++
++from django.db import transaction
++from rest_framework import serializers, status
++from rest_framework.exceptions import ValidationError
++from rest_framework.response import Response
++
++from cvat.apps.engine.media_io.frame_provider import TaskFrameProvider
++from cvat.apps.engine.models import DimensionType, Job, JobType, M44ReviewPacket, M44ReviewVerdict
++
++
++class Coordinate(serializers.FloatField):
++    def to_internal_value(self, data):
++        value = super().to_internal_value(data)
++        if not isfinite(value) or abs(value) > 10_000_000:
++            raise ValidationError("Invalid pixel coordinate.")
++        return value
++
++
++def vector(size):
++    return serializers.ListField(child=Coordinate(), min_length=size, max_length=size)
++
++
++class Box(serializers.Serializer):
++    id = serializers.RegexField(r"^K[0-9]+$", max_length=16)
++    box = vector(4)
++
++
++class Projection(serializers.Serializer):
++    id = serializers.RegexField(r"^D[0-9]+$", max_length=16)
++    box = vector(4)
++    lines = serializers.ListField(
++        child=serializers.ListField(child=vector(2), min_length=2, max_length=2), max_length=12
++    )
++
++
++class Case(serializers.Serializer):
++    case_id = serializers.RegexField(r"^[A-Z0-9]+-[0-9]{6}-[0-9]+$", max_length=40)
++    batch = serializers.RegexField(r"^[A-Z0-9]+$", max_length=10)
++    frame_id = serializers.RegexField(r"^[0-9]{6}$")
++    cuboid_id = serializers.RegexField(r"^D[0-9]+$", max_length=16, allow_null=True)
++    object_id = serializers.RegexField(r"^K[0-9]+$", max_length=16, allow_null=True)
++    suggested_object_id = serializers.RegexField(r"^K[0-9]+$", max_length=16, allow_null=True)
++
++
++class Frame(serializers.Serializer):
++    batch = serializers.RegexField(r"^[A-Z0-9]+$", max_length=10)
++    frameId = serializers.RegexField(r"^[0-9]{6}$")
++    width = serializers.IntegerField(min_value=1, max_value=4096)
++    height = serializers.IntegerField(min_value=1, max_value=4096)
++    bboxes = Box(many=True, max_length=500)
++    projections = Projection(many=True, max_length=500)
++    cases = Case(many=True, max_length=1000)
++
++    def validate(self, frame):
++        boxes = {entry["id"] for entry in frame["bboxes"]}
++        cuboids = {entry["id"] for entry in frame["projections"]}
++        if len(boxes) != len(frame["bboxes"]) or len(cuboids) != len(frame["projections"]):
++            raise ValidationError("Duplicate object ID in frame.")
++        boxes.add(None)
++        cuboids.add(None)
++        for case in frame["cases"]:
++            if (
++                case["frame_id"] != frame["frameId"]
++                or case["batch"] != frame["batch"]
++                or not case["case_id"].startswith(f"{case['batch']}-{case['frame_id']}-")
++                or case["cuboid_id"] not in cuboids
++                or case["object_id"] not in boxes
++                or case["suggested_object_id"] not in boxes
++                or not (case["cuboid_id"] or case["object_id"])
++            ):
++                raise ValidationError("Case does not describe objects in its frame.")
++        return frame
++
++
++class Packet(serializers.Serializer):
++    schema_version = serializers.ChoiceField(choices=[1])
++    frames = Frame(many=True, min_length=1, max_length=1000)
++
++
++class Decision(serializers.Serializer):
++    fingerprint = serializers.RegexField(r"^[0-9a-f]{64}$")
++    case_id = serializers.CharField(max_length=40)
++    verdict = serializers.ChoiceField(choices=["khớp", "lệch rõ", "chưa đủ căn cứ"])
++    reason = serializers.CharField(max_length=2000)
++
++
++def packet_response(packet, reviewer):
++    decisions = list(packet.verdicts.filter(reviewer=reviewer).values("case_id", "verdict", "reason"))
++    return {
++        "fingerprint": packet.fingerprint,
++        "frames": packet.frames,
++        "verdicts": decisions,
++        "reviewer": reviewer.get_username(),
++    }
++
++
++def check_job(job):
++    if job.segment.task.dimension != DimensionType.DIM_3D or job.type != JobType.ANNOTATION:
++        raise ValidationError("M44 review is only available for 3D annotation jobs.")
++
++
++@transaction.atomic
++def install_packet(job, request):
++    check_job(job)
++    serializer = Packet(data=request.data)
++    serializer.is_valid(raise_exception=True)
++    data = serializer.validated_data
++    frames = data["frames"]
++    ids = [frame["frameId"] for frame in frames]
++    cases = [case["case_id"] for frame in frames for case in frame["cases"]]
++    task = job.segment.task
++    provider = TaskFrameProvider(task)
++    images = task.require_data().images.filter(frame__in=job.segment.frame_set).values_list("frame", "path")
++    stems = [(PurePosixPath(path).stem, provider.get_rel_frame_number(frame)) for frame, path in images]
++    counts = Counter(stem for stem, _ in stems)
++    if (len(ids) != len(set(ids)) or len(cases) != len(set(cases))
++            or any(counts[stem] != 1 for stem in ids)):
++        raise ValidationError("Repeated case/frame ID, or a frame does not uniquely belong to this job.")
++    by_name = dict(stems)
++    deleted = set(task.data.deleted_frames)
++    for frame in frames:
++        frame["number"] = by_name[frame["frameId"]]
++        if frame["number"] in deleted:
++            raise ValidationError("The packet includes a deleted job frame.")
++    digest = sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
++    Job.objects.select_for_update().get(pk=job.pk)
++    packet, created = M44ReviewPacket.objects.get_or_create(
++        job=job, defaults={"fingerprint": digest, "frames": frames}
++    )
++    if not created and packet.fingerprint != digest:
++        return Response({"detail": "This job already has a different frozen M44 packet."},
++                        status=status.HTTP_409_CONFLICT)
++    return Response(packet_response(packet, request.user),
++                    status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
++
++
++def review(job, request):
++    check_job(job)
++    packet = M44ReviewPacket.objects.filter(job=job).first()
++    if request.method == "GET":
++        return Response(packet_response(packet, request.user) if packet else None)
++    serializer = Decision(data=request.data)
++    serializer.is_valid(raise_exception=True)
++    decision = serializer.validated_data
++    if packet is None or packet.fingerprint != decision["fingerprint"]:
++        return Response({"detail": "The M44 review packet is missing or no longer matches."},
++                        status=status.HTTP_409_CONFLICT)
++    if not any(case["case_id"] == decision["case_id"] for frame in packet.frames for case in frame["cases"]):
++        raise ValidationError("This case does not belong to the job's M44 packet.")
++    verdict, _ = M44ReviewVerdict.objects.update_or_create(
++        packet=packet, reviewer=request.user, case_id=decision["case_id"],
++        defaults={"verdict": decision["verdict"], "reason": decision["reason"]},
++    )
++    return Response({"case_id": verdict.case_id, "verdict": verdict.verdict, "reason": verdict.reason})
+diff --git a/cvat/apps/engine/migrations/0108_m44_review.py b/cvat/apps/engine/migrations/0108_m44_review.py
+new file mode 100644
+index 0000000..09751aa
+--- /dev/null
++++ b/cvat/apps/engine/migrations/0108_m44_review.py
+@@ -0,0 +1,44 @@
++# SPDX-License-Identifier: MIT
++
++import django.db.models.deletion
++from django.conf import settings
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ("engine", "0107_remove_annotationguide_is_public"),
++        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name="M44ReviewPacket",
++            fields=[
++                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("created_date", models.DateTimeField(auto_now_add=True)),
++                ("updated_date", models.DateTimeField(auto_now=True)),
++                ("fingerprint", models.CharField(max_length=64)),
++                ("frames", models.JSONField()),
++                ("job", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE,
++                                             related_name="m44_review_packet", to="engine.job")),
++            ],
++        ),
++        migrations.CreateModel(
++            name="M44ReviewVerdict",
++            fields=[
++                ("id", models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("created_date", models.DateTimeField(auto_now_add=True)),
++                ("updated_date", models.DateTimeField(auto_now=True)),
++                ("case_id", models.CharField(max_length=40)),
++                ("verdict", models.CharField(max_length=24)),
++                ("reason", models.TextField()),
++                ("packet", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE,
++                                             related_name="verdicts", to="engine.m44reviewpacket")),
++                ("reviewer", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE,
++                                               related_name="+", to=settings.AUTH_USER_MODEL)),
++            ],
++            options={"constraints": [models.UniqueConstraint(fields=("packet", "reviewer", "case_id"),
++                                                             name="m44_review_verdict_unique")]},
++        ),
++    ]
+diff --git a/cvat/apps/engine/models.py b/cvat/apps/engine/models.py
+index 37a8381..bfd14d4 100644
+--- a/cvat/apps/engine/models.py
++++ b/cvat/apps/engine/models.py
+@@ -1781,6 +1781,25 @@ class Comment(DirtyFieldsMixin, TimestampedModel):
+         return self.issue.get_job_id()
+ 
+ 
++class M44ReviewPacket(TimestampedModel):
++    job = models.OneToOneField(Job, on_delete=models.CASCADE, related_name="m44_review_packet")
++    fingerprint = models.CharField(max_length=64)
++    frames = models.JSONField()
++
++
++class M44ReviewVerdict(TimestampedModel):
++    packet = models.ForeignKey(M44ReviewPacket, on_delete=models.CASCADE, related_name="verdicts")
++    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
++    case_id = models.CharField(max_length=40)
++    verdict = models.CharField(max_length=24)
++    reason = models.TextField()
++
++    class Meta:
++        constraints = [
++            models.UniqueConstraint(fields=("packet", "reviewer", "case_id"), name="m44_review_verdict_unique"),
++        ]
++
++
+ class Manifest(models.Model):
+     filename = models.CharField(max_length=1024, default="manifest.jsonl")
+     cloud_storage = models.ForeignKey(
+diff --git a/cvat/apps/engine/permissions.py b/cvat/apps/engine/permissions.py
+index 13ba49f..8ffbd96 100644
+--- a/cvat/apps/engine/permissions.py
++++ b/cvat/apps/engine/permissions.py
+@@ -1018,6 +1018,9 @@ class JobPermission(OpenPolicyAgentPermission, DownloadExportedExtension):
+             ("preview", "GET"): Scopes.VIEW,
+             ("validation_layout", "GET"): Scopes.VIEW_VALIDATION_LAYOUT,
+             ("validation_layout", "PATCH"): Scopes.UPDATE_VALIDATION_LAYOUT,
++            ("m44_review", "GET"): Scopes.VIEW_ANNOTATIONS,
++            ("m44_review", "PUT"): Scopes.VIEW_ANNOTATIONS,
++            ("m44_review_packet", "PUT"): Scopes.UPDATE_ANNOTATIONS,
+             ("download_dataset", "GET"): DownloadExportedExtension.Scopes.DOWNLOAD_EXPORTED_FILE,
+             # deprecated API
+             ("dataset_export", "GET"): Scopes.EXPORT_DATASET,
+diff --git a/cvat/apps/engine/views.py b/cvat/apps/engine/views.py
+index a00cd1c..88a5466 100644
+--- a/cvat/apps/engine/views.py
++++ b/cvat/apps/engine/views.py
+@@ -45,7 +45,7 @@ from rq.job import Job as RQJob
+ 
+ import cvat.apps.dataset_manager as dm
+ from cvat.apps.dataset_manager.serializers import DatasetFormatsSerializer
+-from cvat.apps.engine import backup
++from cvat.apps.engine import backup, m44_review
+ from cvat.apps.engine.background import BackupImporter, DatasetImporter, TaskCreator
+ from cvat.apps.engine.cache import (
+     CacheTooLargeDataError,
+@@ -2232,6 +2232,17 @@ class JobViewSet(
+ 
+     iam_supports_organization_params = True
+     iam_permission_class = JobPermission
++
++    @extend_schema(exclude=True)
++    @action(detail=True, methods=["GET", "PUT"], url_path="m44-review")
++    def m44_review(self, request: ExtendedRequest, pk: int):
++        return m44_review.review(self.get_object(), request)
++
++    @extend_schema(exclude=True)
++    @action(detail=True, methods=["PUT"], url_path="m44-review/packet")
++    def m44_review_packet(self, request: ExtendedRequest, pk: int):
++        return m44_review.install_packet(self.get_object(), request)
++
+     search_fields = ("task_name", "project_name", "assignee")
+     simple_filters = (
+         *search_fields,

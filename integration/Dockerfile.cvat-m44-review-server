@@ -1,0 +1,4 @@
+FROM cvat/server:v2.74.1
+
+COPY cvat/apps/engine/models.py cvat/apps/engine/permissions.py cvat/apps/engine/views.py cvat/apps/engine/m44_review.py /opt/cvat/cvat/apps/engine/
+COPY cvat/apps/engine/migrations/0108_m44_review.py /opt/cvat/cvat/apps/engine/migrations/

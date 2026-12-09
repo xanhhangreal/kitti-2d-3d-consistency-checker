@@ -2,12 +2,39 @@
 
 **Chốt trạng thái:** cập nhật 09/12/2026. Tài liệu này phản ánh repository và `outputs/` trong workspace hiện tại, cùng các quyết định đã ghi ở [README](README.md), [kế hoạch](docs/plan.md) và [biên bản lô seed 45](docs/batch-45-review.md). Phân biệt rõ **nhãn KITTI gốc**, **prototype CVAT**, **lỗi nhân tạo**, **kết luận người duyệt** và **trạng thái checker**. Không dùng tài liệu này để suy ra rằng độ đúng 3D ngoài đời đã được chứng minh.
 
+## Bắt đầu ở đây — bàn giao tích hợp CVAT
+
+- **Mục tiêu đã chốt với người dùng:** tính năng nằm trong mã nguồn CVAT, chạy kiểm tra một lô frame KITTI Object, xếp ưu tiên theo từng cặp bbox 2D/cuboid 3D đã ghép của `Car`, bấm cảnh báo để xem đúng ảnh. Không triển khai lại theo hướng nhập tay ZIP/XML annotation, không tự sửa nhãn. GitHub CVAT của nhóm: [T052-M44-CVAT-3D-QC](https://github.com/nkminh14/T052-M44-CVAT-3D-QC/tree/51c9bb3f2936871424f0f24bafeafe4a983afdc5), CVAT v2.74.1 ở commit `51c9bb3f2936871424f0f24bafeafe4a983afdc5`.
+- **Hai bản vá mã nguồn CVAT:** áp lần lượt [Task QC KITTI Object](integration/cvat-v2.74.1-kitti-task-qc.patch), rồi [Duyệt mù native](integration/cvat-v2.74.1-m44-blind-review.patch) trên đúng commit ghim. Không phụ thuộc checkout hoặc nhánh tạm từ session cũ. Bản vá được lưu trong repo checker, không push vào repo CVAT của nhóm hay triển khai lên bản chính ở cổng `8080`.
+- **Ba luồng khác nhau:** **M44 · QC KITTI Object** trên trang Task dùng cặp bbox/cuboid từ cùng dòng `Car` trong `label_2` và chiếu bằng `P2` (không ghép lại, không áp extrinsic LiDAR); **Kiểm tra M44** trong job 3D của nhóm ghép ứng viên và chiếu cuboid CVAT người dùng gán bằng calib đúng frame; **Duyệt mù M44** trong job 3D chỉ hiện bbox/cuboid của gói hình học đã chốt, không hiện điểm. ZIP `label_2`/`calib` là tham chiếu QC, không phải annotation để nhập.
+- **Kiểm chứng:** 14 test Python hiện tại và 9 nhóm test cũ của CVAT đều đạt. [Nghiệm thu Task QC trên UI 2D](docs/cvat-integration.md#kết-quả-nghiệm-thu-task-2d--09122026) đã mở đúng ảnh/job và không đổi annotation; fixture K6 cho IoU `0,9711` gốc, `0,3344` khi X +1 m và `0,0236` khi X +2 m. Seed 45 quét đủ 24 frame, `0 FLAG` và `60 REVIEW` ở ngưỡng vận hành `0,85`.
+- **Nhãn LiDAR thật:** đã [chạy QC đủ A/B/C](docs/cvat-integration.md#bổ-sung-lô-b--kết-quả-tổng-hợp-abc) với lõi **Kiểm tra M44** của job 3D; 50 frame, 110 cặp có điểm, 3 cảnh báo vận hành. Lô B nằm ở job 16; ca `006964/K1` không bị che/cắt biên, cần người duyệt xác nhận. ZIP có tên C ban đầu bị nhầm; dùng bản xuất từ job 19. Đã nhận và [đối chiếu 64 verdict bbox chưa ghép](docs/cvat-integration.md#nhận-kết-luận-bbox-chưa-ghép); chưa có verdict cho 110 cặp có điểm. Seed 45 vẫn giữ nguyên, precision/recall N/A.
+- **Duyệt mù ngay trong CVAT:** [tích hợp native](docs/cvat-integration.md#duyệt-mù-ngay-trong-job-cvat) đã chạy trong stack thử `localhost:18080`. A/B/C đã có gói duyệt 330 ca với cùng mã như bản ngoại tuyến. Verdict lưu trong DB theo tài khoản và xuất CSV riêng; thử vòng lưu–mở lại–xuất trên job QA, không thay annotation A/B/C. Không thay môi trường CVAT chính.
+
+### Tiếp tục ở session mới
+
+| Lô | Task / job CVAT thử | Frame | Ca duyệt | Cặp có điểm |
+| --- | --- | ---: | ---: | ---: |
+| A | [3 / 15](http://127.0.0.1:18080/tasks/3/jobs/15) | 20 | 133 | 47 |
+| B | [4 / 16](http://127.0.0.1:18080/tasks/4/jobs/16) | 20 | 141 | 48 |
+| C | [7 / 19](http://127.0.0.1:18080/tasks/7/jobs/19) | 10 | 56 | 15 |
+
+- **Đã nhận đủ 64/64 bbox chưa ghép.** CSV nguồn chỉ có `frame_id`/`object_id` và kết luận, không có mã cuboid. Mọi dòng ghép duy nhất với bbox chưa có cặp; 44 `khớp`, 20 `chưa đủ căn cứ` theo nguyên văn nguồn. Đây không phải verdict về độ khớp bbox/cuboid. Kết quả chuẩn hóa và đánh giá nằm trong `outputs/lidar-qc-review-abc/hien-unpaired-review/`; 23 ca thuộc nhóm `khớp` có KITTI `occluded=0`, `truncated=0` là ứng viên kiểm tra nguyên nhân chưa ghép, không phải lỗi đã xác nhận. Job 18/task 6 là QA, không dùng CSV của job này.
+- **Việc còn lại:** duyệt 110 cặp có điểm, không cần làm lại 64 bbox đã duyệt. Dùng `outputs/lidar-qc-review-paired-abc/M44-ABC-duyet-110-cap.zip` (48 frame có ít nhất một cặp), không có điểm/cảnh báo và giữ nguyên mã ca. Bộ ngoại tuyến đã gửi cũng vẫn dùng được.
+- **Nguồn chấm LiDAR cùng lần chạy:** `outputs/lidar-qc-review-abc/qc-results.csv` (cùng mã ca với `review.html`, `M44-ABC-duyet-mu.zip` và gói native trong `outputs/lidar-qc-native-abc/`). Giữ ZIP nhãn người gán, manifest, media và calib tại `outputs/lidar-labeling-demo/`. Với C dùng **`M44-LiDAR-C-annotations-job19.zip`**; file `M44-LiDAR-C-annotations.zip` là bản nhầm cũ. Không dùng `priority.csv` hoặc CSV QA làm dữ liệu đánh giá.
+- **Khi có CSV kết luận:** chạy [lệnh đánh giá](docs/cvat-integration.md#ghi-và-đánh-giá-kết-luận-độc-lập) với `qc-results.csv` ở trên. CSV từ CVAT và bản ngoại tuyến dùng chung schema. Có thể lặp `--review`; phân xử các verdict mâu thuẫn trước khi tính. Precision/recall hiện N/A; không tối ưu ngưỡng hoặc tự điền kết luận từ điểm.
+- **Mở lại demo trên cùng máy:** nếu `localhost:18080` không chạy và image/volume vẫn còn, dùng lệnh Compose bên dưới từ repo checker. Nếu chuyển máy, clone Git chỉ có mã, patch và docs; sao lưu dữ liệu trong `outputs/` và DB/volume CVAT thử nếu cần giữ task/job và các verdict đã lưu. Không đưa dữ liệu reviewer, cấu hình Compose cục bộ hoặc thông tin đăng nhập lên Git.
+
+```powershell
+docker compose -f outputs/cvat-acceptance/compose.isolated.json -f integration/cvat-m44-review.override.yml up -d --no-build --pull never cvat_server cvat_ui traefik cvat_worker_chunks
+```
+
 ## 1. Project Overview
 
 - **Bài toán:** kiểm tra độ nhất quán giữa bbox 2D và cuboid 3D của cùng một xe `Car` trong KITTI Object, bằng cách chiếu cuboid lên ảnh camera màu trái và đo sự trùng khớp. Mục tiêu vận hành là ưu tiên cặp nhãn đáng nghi để người duyệt xem trên ảnh, không tự động tuyên bố nhãn KITTI đúng/sai chỉ từ IoU.
 - **Giai đoạn 1 đang ưu tiên:** pilot Python trên từng frame KITTI Object, từ ba tệp cùng mã frame: `training/image_2/<frame>.png`, `training/label_2/<frame>.txt`, `training/calib/<frame>.txt`. Kết quả mong muốn: ảnh overlay, trang duyệt ngoại tuyến, CSV theo xe (`frame_id`, `object_id`, `iou`, `mean_edge_error_px`, `status`, `reason`), bằng chứng kiểm thử phép chiếu và báo cáo có phân biệt ảnh gốc với lỗi tạo.
 - **Giai đoạn 2 theo [kế hoạch](docs/plan.md):** dùng KITTI Tracking với `(sequence_id, frame_id, track_id)` để tìm đoạn lệch đột ngột hoặc kéo dài của cùng xe. **Chưa triển khai.** Mã frame của KITTI Object không phải thứ tự thời gian.
-- **Đích cuối dự án, chưa hoàn thành:** bộ mẫu có bằng chứng và kết luận duyệt, checker chạy lại được trên Object/Tracking, HTML ngoại tuyến hai chế độ (một ảnh và theo track), báo cáo thực nghiệm trên ảnh gốc và lỗi tạo. Prototype CVAT trong `examples/cvat/` chỉ là hiện vật cũ, không phải sản phẩm cuối.
+- **Tích hợp KITTI Object:** bản vá mã nguồn CVAT chạy checker theo lô ngay trong task và đã qua nghiệm thu với task ảnh 2D. ZIP nguồn là dữ liệu đọc, không phải gói annotation ZIP/XML/JSON để nhập. Prototype HTML chỉ để kiểm chứng. KITTI Tracking là giai đoạn mở rộng. Xem [tiêu chí tích hợp](docs/plan.md#tích-hợp-trực-tiếp-vào-cvat).
 - **Stack hiện tại:** Python, NumPy, OpenCV, thư viện chuẩn (`argparse`, `csv`, `json`, `zipfile`, `unittest`); HTML/CSS/JavaScript tĩnh cho trang duyệt. CPU, ngoại tuyến; **không có mô hình học máy, huấn luyện, checkpoint, PyTorch hay CUDA trong checker hiện tại**. LiDAR chưa được dùng để nghiệm thu chiều sâu/kích thước.
 
 ## 2. Repository Structure
@@ -15,6 +42,9 @@
 | Đường dẫn | Vai trò |
 | --- | --- |
 | [README.md](README.md) | Hướng dẫn chạy, quy ước hình học, bằng chứng frame `000008` và trạng thái nghiệm thu. |
+| [docs/cvat-integration.md](docs/cvat-integration.md) | Build và triển khai hai bản vá, bằng chứng UI/API, báo cáo QC LiDAR A/B/C và nhận CSV duyệt. |
+| [integration/lidar_qc.py](integration/lidar_qc.py) | Chạy lại lõi QC TypeScript đã ghim trên nhãn LiDAR; sinh bảng điểm, trang duyệt và `cvat-review-*.json` không kèm điểm. |
+| [integration/lidar_review_eval.py](integration/lidar_review_eval.py) | Kiểm tra mã ca, ghép CSV verdict với bảng điểm và tính thống kê khi đủ duyệt. |
 | [docs/plan.md](docs/plan.md) | Kế hoạch M44, tiêu chí nghiệm thu hai giai đoạn, trạng thái bàn giao 08/12/2026. `PROJECT_BRIEF.md` đã bị loại khi tổ chức lại repo; không tìm file đó để tiếp tục. |
 | [requirements.txt](requirements.txt) | `numpy>=1.26`, `opencv-python-headless>=4.9`; không pin bản tối đa. |
 | [kitti_checker/__main__.py](kitti_checker/__main__.py) | CLI `inspect`, `verify`, `review`, `check`, `stress`, `sample`, `evaluate`, `scan`; `sample` có `--exclude-batch`. `--dataset` là tùy chọn trước tên lệnh. |
@@ -80,13 +110,14 @@ python -m kitti_checker evaluate --batch outputs/batch-45
 
 | Trạng thái | Hạng mục | Bằng chứng / ranh giới |
 | --- | --- | --- |
-| **DONE** | Đọc dữ liệu, parser, phép chiếu, IoU, overlay, CSV, HTML duyệt, tạo mẫu/lỗi và lệnh đánh giá | Code trong `kitti_checker/`; 7 kiểm thử chạy lại ngày 09/12/2026 đều đạt. |
+| **DONE** | Đọc dữ liệu, parser, phép chiếu, IoU, overlay, CSV, HTML duyệt, tạo mẫu/lỗi và lệnh đánh giá | Code trong `kitti_checker/`; 11 kiểm thử checker chạy lại ngày 09/12/2026 đều đạt. |
 | **DONE** | Kiểm chứng phép chiếu frame `000008` | Ca tính tay `(1,0,10)→(60,50)` px; 48/48 đỉnh so với bản chuyển công thức devkit, sai khác tối đa `1,17×10⁻¹³ px`. Không phải chạy MATLAB gốc hay đối chiếu đỉnh 2D độc lập. |
 | **DONE** | Duyệt pilot và lô nhỏ, chạy pipeline đánh giá | Pilot 6 xe; lô 8 frame/36 xe có CSV duyệt đủ, `outputs/batch/report.json` sinh thành công. |
 | **DONE** | Nhập lô seed 45, áp dụng đính chính và đánh giá kỹ thuật | 24 frame/92 xe đối chiếu đủ; bản cuối có 43 `khớp`, 49 `chưa đủ căn cứ`, 0 `lệch rõ`; 7 kiểm thử đạt, `outputs/batch-45/report.json` sinh; 473 biến thể. |
-| **IN PROGRESS** | Thu thập lô seed 46 và nghiệm thu hiệu quả phát hiện lệch thật | Đã tạo 24 frame/69 xe không trùng lô trước, chưa duyệt. Seed 44/45 không có lệch 2D–3D được xác nhận; chưa chọn ngưỡng và chưa tính precision/recall có ý nghĩa. |
+| **ĐẠT 2D** | Tích hợp native CVAT | Bản vá CVAT T052 đã qua nghiệm thu trình duyệt với fixture và dữ liệu KITTI gốc; chưa nghiệm thu ảnh context của task 3D. |
+| **TÙY CHỌN** | Lô seed 46 | Đã tạo 24 frame/69 xe không trùng lô trước, chưa duyệt. Không chặn nghiệm thu UI. |
 | **TODO** | Mở rộng mẫu và đánh giá trên ca lệch thật | Lấy mẫu mới độc lập điểm, duyệt, hiệu chỉnh F1 trên tập riêng rồi đánh giá holdout; nếu vẫn không có mismatch, giữ N/A. |
-| **TODO** | Giai đoạn 2 KITTI Tracking, HTML cuối, kiểm tra 3D bằng LiDAR | Chưa có code hay kết quả kiểm chứng; xem `docs/plan.md`. |
+| **MỞ RỘNG** | Giai đoạn 2 KITTI Tracking, kiểm tra 3D bằng LiDAR | Ngoài phạm vi nghiệm thu batch QC KITTI Object hiện tại. |
 | **BLOCKED** | Ngưỡng IoU, precision/mismatch recall và lợi ích xếp hạng trên lỗi thật | Thiếu **mẫu lệch 2D–3D đủ điều kiện tự động trong tập hiệu chỉnh** và lệch được xác nhận trên holdout, không phải lỗi chạy lệnh hay thiếu dependency. |
 
 ## 6. Issues and Debugging History
@@ -126,17 +157,16 @@ Không có lỗi kiểm thử hoặc diagnostic hiện biết sau lần chạy g
 
 ## 9. Next Steps
 
-1. **Ngay:** đọc tài liệu này, [README](README.md), [plan](docs/plan.md), [biên bản seed 45](docs/batch-45-review.md), các manifest/báo cáo ở `outputs/batch/` và `outputs/batch-45/`. **Giữ đính chính `002230/K4,K9`**, không dùng hai verdict `Nhãn sai` trong CSV nguồn làm mismatch. Kiểm tra workspace còn `../6. Dataset/KITTI/` và `outputs/`; nếu chuyển máy, phục hồi `outputs/` từ bản sao trước khi chạy lại vì Git không chứa hồ sơ duyệt. Không lấy mẫu lại đè lên lô cũ.
-2. **Sau đó:** duyệt 69 xe của seed 46 trên ảnh gốc **trước khi xem IoU**. Giữ cả `khớp`, `lệch rõ`, `chưa đủ căn cứ`; nếu không thấy ca lệch thật thì báo N/A và không ép nhãn. Cân nhắc người thứ hai phân xử ca mơ hồ, ghi danh tính/mã reviewer có thể truy vết. Chỉ chạy `evaluate --batch outputs/batch-46` khi đủ CSV theo frame.
-3. **Xác minh:** khi tập hiệu chỉnh có ít nhất một `lệch rõ` 2D–3D **đủ điều kiện tự động** và ca `khớp` đủ điều kiện, kiểm tra cách chọn ngưỡng F1, khóa ngưỡng, đánh giá trên frame holdout có ca lệch xác nhận, kiểm lại ví dụ báo nhầm/bỏ sót và ảnh gốc. Báo riêng lỗi tạo theo loại/mức với số `FLAG`, `REVIEW`, thay đổi IoU; không trộn vào recall thật. Kiểm tra lại quy tắc `review_rate`/N/A khi thiếu ngưỡng trước khi trình bày báo cáo.
-4. **Tiêu chí kết thúc Giai đoạn 1:** có nguồn và hồ sơ duyệt cho mẫu, phép chiếu đã kiểm chứng, overlay/CSV chạy lại được, ngưỡng và precision/recall trên lỗi thật **nếu có đủ mẫu dương**; nếu không, ghi N/A trung thực, quy mô mẫu và giới hạn. Chỉ sau khi chốt phạm vi nghiệm thu này mới triển khai Tracking 2.1–2.4. Đích cuối HTML hai chế độ và kết luận 3D thật vẫn là hạng mục riêng.
+1. **Khi chuyển môi trường:** dùng đúng bản vá và chạy lại [nghiệm thu trên trình duyệt](docs/cvat-integration.md#nghiệm-thu-trên-trình-duyệt) trên stack thử. Nếu dùng task 3D, kiểm chứng nhận diện ảnh context camera trái riêng trước khi triển khai.
+2. **Bảo toàn baseline:** giữ nguyên [seed 45 và đính chính](docs/batch-45-review.md#nguồn-và-phép-chuẩn-hóa), đặc biệt không dùng hai verdict nguồn `Nhãn sai` ở `002230/K4,K9` làm mismatch. Sao lưu `outputs/` nếu chuyển máy vì các hồ sơ duyệt và fixture không theo Git.
+3. **Đánh giá thống kê là luồng riêng:** có thể duyệt thêm seed 46 trước khi xem IoU. Chỉ hiệu chỉnh trên tập có cả ca khớp và ca lệch thật đủ điều kiện; chỉ báo precision/recall thật khi có dữ liệu phù hợp. Nếu thiếu, giữ N/A, tách lỗi tạo khỏi recall thật. Không chờ seed 46, Tracking hay LiDAR để kiểm thử UI.
 
 ## 10. Instructions for the New Session
 
 - **Biết trước khi đọc code:** KITTI Object và KITTI Tracking là hai bộ khác nhau; `object_id` của Object là số dòng nhãn, không phải track ID. Hệ camera KITTI dùng tọa độ và quy ước cuboid nêu trên; phép chiếu `P2` là core chung dự kiến. Bản devkit tham chiếu hiện là port scalar, không phải MATLAB chạy trực tiếp.
 - **Không tự ý đổi:** verdict/lý do người duyệt; frame split/seed đã dùng; bbox gốc khi tạo lỗi; định nghĩa `REVIEW` cho che/cắt biên; ngưỡng bằng N/A khi thiếu lệch thật; phân biệt CVAT với KITTI. Muốn thay đổi phương pháp/tiêu chí, ghi rõ giả thuyết, kiểm thử và sửa tài liệu trước khi coi kết quả cũ còn so sánh được.
 - **Không làm lại vô ích:** không giải nén toàn bộ ZIP ảnh; không gán `K31` cho một xe khác; không tự động điền nhãn `lệch rõ` từ IoU thấp; không dùng góc bbox làm điểm tham chiếu tám đỉnh; không tính lại lô `seed=44` như dữ liệu mới; không coi 242 lỗi tạo là 242 nhãn sai thật.
-- **Xác minh trực tiếp:** chạy `git status --short --branch`, kiểm tra commit/tag và tệp `outputs/`; chạy 7 test và `verify` nếu môi trường thay đổi; đọc `report.json`/`originals.csv`/`variants.csv` trước khi trích số; kiểm tra các CSV duyệt đủ dòng và `reviewer` nếu dùng cho báo cáo chính thức. `evaluate` không đọc CSV gộp; nếu quyết định duyệt đổi, sửa file theo frame rồi chạy lại.
+- **Xác minh trực tiếp:** chạy `git status --short --branch`, kiểm tra commit/tag và tệp `outputs/`; chạy `python -m unittest discover -s tests` và `verify` nếu môi trường thay đổi; đọc `report.json`/`originals.csv`/`variants.csv` trước khi trích số. `evaluate` không đọc CSV gộp; nếu quyết định duyệt đổi, sửa file theo frame rồi chạy lại.
 - **Yêu cầu báo cáo ngoài repo:** từng có yêu cầu cập nhật `nhat-ky-tuan/tuan-04.md` ở repository riêng `AI20K-Build-Phase-Cohort-5/A-052`, nhưng lượt thực hiện bị người dùng ngắt và **chưa ghi/push cập nhật**. Không khẳng định nhật ký nhóm đã được sửa; xử lý như nhiệm vụ riêng nếu người dùng yêu cầu tiếp.
 
-**Điểm dừng thực tế:** pipeline và hồ sơ duyệt pilot, seed 44, seed 45 đã chạy được; đang thiếu ca lệch 2D–3D được xác nhận, đặc biệt ca đủ điều kiện để hiệu chỉnh và ca ở holdout để định lượng khả năng phát hiện. Hai verdict `Nhãn sai` của seed 45 **đã được người dùng đính chính và xử lý**, không còn là blocker. Giữ các kết quả hiện tại làm baseline có giới hạn, không mô tả là Giai đoạn 1 đã nghiệm thu đầy đủ.
+**Điểm dừng thực tế:** nghiệm thu Task QC 2D và duyệt mù job 3D đã xong trên stack thử; đã nạp A/B/C và xử lý kết luận của 64 bbox chưa ghép. Việc kế tiếp là nhận verdict cho 110 cặp có điểm và chạy đánh giá; KITTI Tracking chưa triển khai. Không thay stack CVAT chính và không suy ra hiệu quả phát hiện lỗi thật từ nghiệm thu tính năng.

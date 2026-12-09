@@ -2,6 +2,10 @@
 
 Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép cặp của xe **Car** trong KITTI Object. Mục tiêu là xếp ưu tiên các cặp có khả năng lệch để người duyệt kiểm tra nhanh trên ảnh.
 
+**Đích sản phẩm:** tích hợp vào mã nguồn CVAT để người dùng chạy QC cho một lô frame và duyệt các cặp cần xem lại ngay trên task. Chọn một cảnh báo để mở đúng frame, xem bbox 2D gốc cùng khung dây cuboid chiếu; QC không tự ghi đè annotation. Xem [bản vá và hướng dẫn build CVAT](docs/cvat-integration.md) cho repo CVAT Community v2.74.1 của T052. Gói ZIP/XML xuất từ checker chỉ là demo cũ.
+
+**Bàn giao hiện tại:** Task QC 2D và duyệt mù trong job 3D đã nghiệm thu trên stack thử. Lô LiDAR A/B/C có 50 frame, 330 ca duyệt, 110 cặp có điểm và 3 cảnh báo vận hành. Đã duyệt 64 bbox chưa ghép; verdict cho 110 cặp có điểm còn thiếu nên precision/recall vẫn N/A. Xem [HANDOFF](HANDOFF.md#tiếp-tục-ở-session-mới) để mở demo, tìm đúng hồ sơ hoặc nạp CSV kết luận.
+
 ## Phạm vi checker hiện tại
 
 - Chạy ngoại tuyến trên CPU bằng Python, NumPy và OpenCV; không cần huấn luyện mô hình.
@@ -16,6 +20,7 @@ Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép
 | [`kitti_checker/`](kitti_checker/) | CLI Python và các mô-đun đọc KITTI, chiếu cuboid, chấm điểm và đánh giá. |
 | [`tests/`](tests/) | Kiểm thử tự động, không cần tải dữ liệu KITTI. |
 | [`docs/`](docs/) | Kế hoạch và tiêu chí nghiệm thu dự án. |
+| [`integration/`](integration/) | Hai bản vá CVAT, chạy lại QC LiDAR, trang duyệt và bộ đọc CSV verdict. |
 | [`examples/cvat/`](examples/cvat/) | Prototype HTML và hiện vật đối chiếu CVAT cũ, tách riêng khỏi checker Python. |
 
 Dữ liệu KITTI đặt ngoài repository. `outputs/` do CLI tạo khi chạy, chứa ảnh, kết quả và hồ sơ duyệt cục bộ; Git không theo dõi thư mục này.
@@ -162,9 +167,9 @@ python -m kitti_checker evaluate --batch outputs/batch
 python -m kitti_checker sample --calibration 12 --evaluation 12 --seed 45 --exclude-batch outputs/batch --out outputs/batch-45
 ```
 
-`sample` báo lỗi **trước khi ghi** nếu số frame còn lại không đủ, manifest ở thư mục đầu ra không khớp, hoặc thư mục đầu ra đã có dữ liệu nhưng chưa có `splits.csv`. Khi chạy lại cùng seed và cùng manifest loại trừ, `review.csv` đã điền không bị ghi đè. Giữ lô mới độc lập và duyệt các ảnh tại `outputs/batch-45/index.html` trước khi chạy `evaluate`; không dùng các ảnh này để điều chỉnh kết luận của lô cũ. Nếu chưa có ca `lệch rõ` đã xác nhận, ngưỡng và precision/recall vẫn là N/A.
+`sample` báo lỗi **trước khi ghi** nếu số frame còn lại không đủ, manifest ở thư mục đầu ra không khớp, hoặc thư mục đầu ra đã có dữ liệu nhưng chưa có `splits.csv`. Với lô mới, lệnh ghi manifest trước khi tạo ảnh. Nếu việc tạo ảnh bị ngắt, chạy lại cùng lệnh (cùng dữ liệu, seed, số frame, manifest loại trừ và `--out`): chương trình dùng đúng split cũ và giữ nguyên các `review.csv` đã có. Bắt đầu duyệt khi trang `index.html` của cả lô đã được tạo.
 
-**Lô tiếp theo đã chuẩn bị (seed 46):** sau khi hoàn tất seed 45, đã chạy lệnh dưới đây để tạo **24 frame mới, không trùng pilot/seed 44/seed 45**. Có 69 dòng `Car`; năm frame `007308`, `003295`, `007075`, `004247`, `000251` không có `Car` và CSV duyệt của chúng chỉ có header. Mở `outputs/batch-46/index.html`, xem ảnh/lớp riêng trước khi xem IoU, rồi điền `review.csv` **trong thư mục `review/` của từng frame có Car**. Giữ nguyên các file của lô cũ và chưa chạy `evaluate` cho seed 46 khi còn dòng trống.
+**Lô bổ sung (seed 46, không phải điều kiện để chốt seed 45 hay thử luồng CVAT):** đã chuẩn bị **24 frame mới, không trùng pilot/seed 44/seed 45**. Có 69 dòng `Car`; năm frame `007308`, `003295`, `007075`, `004247`, `000251` không có `Car`. Nếu tiếp tục mở rộng mẫu, mở `outputs/batch-46/index.html`, xem ảnh/lớp riêng trước khi xem IoU, rồi điền `review.csv` **trong thư mục `review/` của từng frame có Car**.
 
 ```powershell
 python -m kitti_checker sample --calibration 12 --evaluation 12 --seed 46 --exclude-batch outputs/batch --exclude-batch outputs/batch-45 --out outputs/batch-46
@@ -186,16 +191,29 @@ Recall lấy mọi ca `lệch rõ` làm mẫu số, kể cả ca được checke
 
 ### Trạng thái nghiệm thu
 
+- **CVAT task 2D:** đã [nghiệm thu trên trình duyệt](docs/cvat-integration.md#kết-quả-nghiệm-thu-task-2d--09122026) trong stack riêng. Fixture xếp đúng hai cảnh báo và không đổi annotation; lô KITTI gốc seed 45 quét đủ 24 frame. Chưa thay CVAT đang chạy.
 - Đã đọc dữ liệu KITTI gốc, kiểm tra hình học, xuất ảnh và CSV cho sáu xe của `000008`, và chuẩn bị trang duyệt mù cho lô 8 frame. Chạy `python -m unittest discover -s tests` để kiểm tra các ca hình học, phân loại và hiệu chỉnh.
 - Người duyệt đã ghi kết luận cho **sáu xe** của frame pilot: K2/K4/K5/K6 `khớp`, K1/K3 `chưa đủ căn cứ`, không có ca `lệch rõ`. Các lý do và bản CSV gốc trước khi chuẩn hóa cú pháp được giữ tại `outputs/000008/review/` (dữ liệu cục bộ, không đưa lên Git). `reviewer-1` là mã tạm cho người duyệt; thay bằng tên hoặc mã cá nhân nếu cần hồ sơ truy vết chính thức. K5/K6 là hai cặp `khớp` đồng thời không che khuất và không cắt biên; K2/K4 được người duyệt đánh dấu `khớp` nhưng checker vẫn giữ `REVIEW` vì `occluded=1`.
 - Đã chạy `python -m kitti_checker stress --frame 000008` trên bốn cặp `khớp`, tạo **44 biến thể** (11 phép đổi mỗi xe) trong `outputs/000008/variants.csv`. Mọi biến thể đều chiếu hợp lệ. IoU trung bình giảm `0,1822` khi dịch X `+0,25 m`, `0,3359` khi dịch X `+0,5 m`, và `0,5787` khi dịch X `+1 m`; quay yaw `180°` gần như không đổi IoU do hình bao đối xứng. Đây là độ nhạy của phép đo trên lỗi tạo, **không phải** tỷ lệ phát hiện lỗi thật.
 - Đã duyệt đủ lô **8 frame / 36 xe**. Tập hiệu chỉnh có 9 `khớp`, 10 `chưa đủ căn cứ`; tập đánh giá có 13 `khớp`, 4 `chưa đủ căn cứ`; cả hai tập có **0 `lệch rõ`**. Đã chạy `python -m kitti_checker evaluate --batch outputs/batch` và tạo `originals.csv`, `variants.csv`, `report.json` tại `outputs/batch/`. Không có ca lệch thật được xác nhận, nên `threshold`, precision và mismatch recall là N/A (`null`); 100% trạng thái tự động `REVIEW` là do chưa có ngưỡng, không phải 100% người duyệt không chắc chắn. Đã tạo 242 biến thể lỗi từ 22 cặp `khớp`, nhưng chưa thể báo tỷ lệ cảnh báo theo ngưỡng. Xem [trạng thái bàn giao và việc tiếp theo](docs/plan.md#trạng-thái-bàn-giao--08122026); chưa nghiệm thu hiệu quả phát hiện lỗi thật hay Giai đoạn 2.
-- Đã nhập kết luận của **lô seed 45: 24 frame / 92 xe** từ hai CSV người duyệt vào CSV theo frame và chạy `python -m kitti_checker evaluate --batch outputs/batch-45`. Tập hiệu chỉnh: **16 `khớp`, 14 `chưa đủ căn cứ`, 0 `lệch rõ`**; tập đánh giá: **27 `khớp`, 35 `chưa đủ căn cứ`, 0 `lệch rõ`**. Hai dòng `Nhãn sai` trong CSV nguồn (`002230/K4,K9`) đã được người dùng đính chính: nhãn đúng nhưng bị che khuất nhiều nên không thể xác định chắc trên ảnh. Bản chuẩn cuối cùng ghi `chưa đủ căn cứ`; cả hai vẫn tự động `REVIEW`. `threshold`, precision và mismatch recall vẫn N/A. Tạo 473 biến thể từ 43 cặp `khớp`; kiểm thử hiện tại đạt 7/7. Bản `review.csv` thứ nhất đã mất một phần dấu tiếng Việt ngay ở byte nguồn; không tự khôi phục lý do. Xem [biên bản lô seed 45](docs/batch-45-review.md) để biết nguồn và kết quả đánh giá.
+- Đã nhập kết luận của **lô seed 45: 24 frame / 92 xe** từ hai CSV người duyệt vào CSV theo frame và chạy `python -m kitti_checker evaluate --batch outputs/batch-45`. Tập hiệu chỉnh: **16 `khớp`, 14 `chưa đủ căn cứ`, 0 `lệch rõ`**; tập đánh giá: **27 `khớp`, 35 `chưa đủ căn cứ`, 0 `lệch rõ`**. Hai dòng `Nhãn sai` trong CSV nguồn (`002230/K4,K9`) đã được người dùng đính chính: nhãn đúng nhưng bị che khuất nhiều nên không thể xác định chắc trên ảnh. Bản chuẩn cuối cùng ghi `chưa đủ căn cứ`; cả hai vẫn tự động `REVIEW`. `threshold`, precision và mismatch recall vẫn N/A. Tạo 473 biến thể từ 43 cặp `khớp`. Bản `review.csv` thứ nhất đã mất một phần dấu tiếng Việt ngay ở byte nguồn; không tự khôi phục lý do. Xem [biên bản lô seed 45](docs/batch-45-review.md) để biết nguồn và kết quả đánh giá.
 - Đã chuẩn bị lô duyệt mù seed 46 gồm **24 frame/69 xe**; chưa có verdict, chưa đánh giá. Bước cần người duyệt thực hiện được nêu ở trên. Không dùng điểm của lô này trước khi chốt kết luận ảnh gốc.
 
-### Quét ứng viên riêng cho QC (không dùng để hiệu chỉnh hoặc đánh giá)
+### Demo quét và nhập thủ công (không phải sản phẩm CVAT cuối)
 
-Lệnh `scan` dùng ngưỡng IoU **operational do người chạy cung cấp** để tìm ảnh cần xem, không phải ngưỡng F1 đã hiệu chỉnh. Nó ghi `frames.csv`, `objects.csv`, `scan.json` và, khi có `FLAG`, `cvat-images.zip`, `cvat-annotations.xml`, `cvat-labels.json` trong thư mục đầu ra mới. Các hộp 2D và hộp bao hình chiếu được ghép bằng `cvat_group_id`; chỉ ảnh có `FLAG` được đưa vào ZIP. Có thể tạo task CVAT bằng ZIP ảnh, định nghĩa ba label theo JSON rồi nhập XML ở định dạng [CVAT for images](https://docs.cvat.ai/docs/dataset_management/formats/format-cvat/). Chưa xác minh việc nhập trên một CVAT server thực tế.
+Lệnh `scan` nhận một lô qua `--frames` hoặc `--manifest <splits.csv>`. `--threshold` là ngưỡng IoU **vận hành do người chạy cung cấp**, không phải ngưỡng F1 đã hiệu chỉnh. Cặp đủ điều kiện có IoU thấp hơn ngưỡng nhận `FLAG`: đây là yêu cầu người duyệt kiểm tra lại, không phải kết luận nhãn sai.
+
+- `alerts.csv` là hàng đợi theo **từng cặp**: hạng 1 cần xem trước, IoU thấp nhất đứng đầu; nếu bằng nhau thì theo mã frame và dòng nhãn. Mỗi dòng có hạng, mã frame/xe, IoU, ngưỡng, lý do và tên ảnh trong CVAT.
+- `frames.csv`, `objects.csv` và `scan.json` ghi kết quả cho cả lô. Xe bị che khuất, cắt biên hoặc không đo được nhận `REVIEW` với lý do trong CSV; không xếp chung với `FLAG`.
+- Chỉ khi có `FLAG` mới xuất ZIP ảnh, XML và JSON label cho CVAT. Tên ảnh QC có tiền tố hạng của cặp đáng xem nhất trên ảnh (ví dụ `000001_900008.png`); mã frame gốc vẫn giữ trong CSV. Thư mục xuất kế thừa quyền của thư mục cha trên Windows.
+
+**Nhập vào CVAT:**
+
+1. Tạo **task QC ảnh 2D mới**, dùng `cvat-images.zip` làm dữ liệu và định nghĩa bốn label theo `cvat-labels.json` (chế độ **Raw**). Giữ nguyên tên ảnh và chọn thứ tự **Lexicographical** để ảnh ưu tiên nhất hiện trước.
+2. Trong task mới, chọn **Actions → Upload annotations → CVAT 1.1** và tải `cvat-annotations.xml`. Không nhập vào task đang gán nhãn: [CVAT thay thế annotations hiện có khi upload](https://docs.cvat.ai/docs/dataset_management/import-datasets/).
+3. Kiểm tra tag `QC_2D3D_FLAG` và hạng ưu tiên trên tag. Mỗi cặp có bbox gốc (`QC_BBOX_2D`, xanh lá), hộp bao dùng để tính IoU (`QC_PROJECTED_3D`, cam) và **12 cạnh chiếu** (`QC_CUBOID_WIREFRAME`, xanh dương), cùng một `cvat_group_id`. Bbox gốc trong gói QC có các thuộc tính `priority_rank`, `object_id` và `iou` để đối chiếu với `alerts.csv`. Khung dây là hình chiếu 2D, không phải cuboid LiDAR có thể sửa trong task này. Sửa nhãn ở nguồn sau khi duyệt. Xem [định dạng XML CVAT](https://docs.cvat.ai/docs/dataset_management/formats/format-cvat/).
+
+**Kiểm tra nhập demo:** Người dùng đã nhập gói demo vào CVAT và xác nhận hộp bao hình chiếu nằm lệch hẳn sang phải. Đây là kết quả mong đợi ở bản sao `900008`, nơi chỉ tọa độ X trong hệ camera của cuboid K6 được tăng 2 m, còn bbox 2D giữ nguyên. IoU đổi từ khoảng `0,971` ở ảnh gốc xuống `0,024` ở bản sao. Kết quả xác nhận luồng xuất, nhập và hiển thị cho ca giả lập này; không phải một ca lệch KITTI thật hay kết quả đánh giá seed 45.
 
 ```powershell
 python -m kitti_checker scan --frames 000008 004261 --threshold 0.99 --out outputs/scan-smoke-99

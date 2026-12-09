@@ -1,0 +1,5 @@
+services:
+  cvat_server:
+    image: cvat/server:m44-native-review-local
+  cvat_ui:
+    image: cvat/ui:m44-native-review-local

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M44 · Duyệt ảnh LiDAR</title>
+<style>
+  body { color: #e9eef2; background: #10191e; font: 16px system-ui, sans-serif; margin: 0; }
+  main { width: min(1250px, 94vw); margin: 2rem auto; }
+  h1 { margin: 0 0 1rem; font-size: 1.7rem; }
+  p { color: #c0cbd1; }
+  .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; margin-block: 1rem; }
+  button, select, input[type=text], textarea { font: inherit; color: inherit; background: #263840; border: 1px solid #55717d; border-radius: 5px; padding: .4rem .6rem; }
+  input, button, select, label { cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  canvas { display: block; width: 100%; height: auto; background: #0a0f12; }
+  .bbox { color: #6fff94; }
+  .cuboid { color: #72daff; }
+  .editor { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin-block: 1rem; }
+  .editor label { display: grid; gap: .3rem; align-content: start; }
+  .wide { grid-column: 1 / -1; }
+  textarea { resize: vertical; min-height: 4rem; }
+  .editor .controls { margin: 0; }
+  :focus-visible { outline: 2px solid #72daff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>M44 · Duyệt ảnh LiDAR</h1>
+  <p>Đối chiếu bbox <code>K…</code> với cuboid <code>D…</code> trước khi xem điểm QC. Nếu ghép nhầm xe hoặc không thể xác định, chọn “Chưa đủ căn cứ” và ghi lý do.</p>
+  <div class="controls">
+    <button id="previous" type="button">Ảnh trước</button>
+    <label>Frame <select id="frame"></select></label>
+    <button id="next" type="button">Ảnh sau</button>
+    <label class="bbox"><input type="checkbox" id="bbox" checked> Bbox KITTI</label>
+    <label class="cuboid"><input type="checkbox" id="cuboid" checked> Cuboid chiếu</label>
+    <label><input type="checkbox" id="ids" checked> Mã đối tượng</label>
+    <label><input type="checkbox" id="focus"> Chỉ hiện đối tượng đang duyệt</label>
+  </div>
+  <p id="status" role="status"></p>
+  <canvas id="image" aria-label="Ảnh camera trái và lớp phủ nhãn"></canvas>
+  <form class="editor" id="review-form">
+    <label>Ca cần duyệt <select id="case" required></select></label>
+    <label>Người duyệt <input id="reviewer" type="text" required maxlength="100"></label>
+    <label>Kết luận <select id="verdict" required>
+      <option value="">Chọn kết luận</option>
+      <option value="khớp">Khớp</option>
+      <option value="lệch rõ">Lệch rõ</option>
+      <option value="chưa đủ căn cứ">Chưa đủ căn cứ</option>
+    </select></label>
+    <label class="wide">Lý do <textarea id="reason" required></textarea></label>
+    <div class="controls wide">
+      <button id="save" type="submit">Lưu kết luận</button>
+      <button id="download" type="button">Tải CSV kết luận</button>
+      <span id="progress" role="status"></span>
+    </div>
+  </form>
+</main>
+<script>
+'use strict';
+const { frames, id: reviewId, csvFields } = /* REVIEW_DATA */;
+const select = document.getElementById('frame');
+const canvas = document.getElementById('image');
+const status = document.getElementById('status');
+const ctx = canvas.getContext('2d');
+const previous = document.getElementById('previous');
+const next = document.getElementById('next');
+const bbox = document.getElementById('bbox');
+const cuboid = document.getElementById('cuboid');
+const ids = document.getElementById('ids');
+const focus = document.getElementById('focus');
+const caseSelect = document.getElementById('case');
+const reviewer = document.getElementById('reviewer');
+const verdict = document.getElementById('verdict');
+const reason = document.getElementById('reason');
+const progress = document.getElementById('progress');
+const download = document.getElementById('download');
+const cases = frames.flatMap(frame => frame.cases);
+const storageKey = `m44-lidar-review:${reviewId}`;
+let decisions = {};
+let canPersist = true;
+let current;
+
+for (const frame of frames) select.add(new Option(`${frame.batch} · ${frame.frameId}`, frame.frameId));
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) decisions = JSON.parse(saved);
+} catch {
+  canPersist = false;
+}
+
+function updateProgress() {
+  const count = cases.filter(row => decisions[row.case_id]).length;
+  progress.textContent = `Đã lưu ${count}/${cases.length} ca.` +
+    (canPersist ? '' : ' Bản nháp chỉ giữ trong tab này; hãy tải CSV để lưu.');
+  download.disabled = count === 0;
+}
+
+function changeCase() {
+  const saved = decisions[caseSelect.value];
+  if (saved) reviewer.value = saved.reviewer;
+  verdict.value = saved?.verdict ?? '';
+  reason.value = saved?.reason ?? '';
+  reviewer.setCustomValidity('');
+  reason.setCustomValidity('');
+  draw();
+}
+
+function drawLabel(id, [x, y]) {
+  if (!ids.checked) return;
+  const color = ctx.strokeStyle;
+  const left = Math.max(1, Math.min(canvas.width - ctx.measureText(id).width - 4, x + 2));
+  const top = Math.max(14, y - 3);
+  ctx.strokeStyle = '#10191e';
+  ctx.lineWidth = 3;
+  ctx.strokeText(id, left, top);
+  ctx.fillStyle = color;
+  ctx.fillText(id, left, top);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+}
+
+function draw() {
+  if (!current || !current.image.naturalWidth) return;
+  const { frame, image } = current;
+  const selected = frame.cases.find(row => row.case_id === caseSelect.value);
+  canvas.width = frame.width;
+  canvas.height = frame.height;
+  ctx.drawImage(image, 0, 0);
+  ctx.font = 'bold 14px system-ui';
+  ctx.lineWidth = 2;
+  if (bbox.checked) {
+    ctx.strokeStyle = '#6fff94';
+    ctx.setLineDash([5, 3]);
+    for (const { id, box: [left, top, right, bottom] } of frame.bboxes) {
+      if (focus.checked && selected?.object_id !== id) continue;
+      ctx.strokeRect(left, top, right - left, bottom - top);
+      drawLabel(id, [left, top]);
+    }
+    ctx.setLineDash([]);
+  }
+  if (cuboid.checked) {
+    ctx.strokeStyle = '#72daff';
+    for (const { id, box, lines } of frame.projections) {
+      if (focus.checked && selected?.cuboid_id !== id) continue;
+      if (box[2] <= box[0] || box[3] <= box[1]) continue;
+      ctx.beginPath();
+      for (const [start, end] of lines) {
+        ctx.moveTo(...start);
+        ctx.lineTo(...end);
+      }
+      ctx.stroke();
+      drawLabel(id, [box[0], box[1] + 15]);
+    }
+  }
+}
+
+function load() {
+  const index = select.selectedIndex;
+  const frame = frames[index];
+  const image = new Image();
+  current = { frame, image };
+  caseSelect.replaceChildren(...frame.cases.map(row => new Option(
+    `${row.case_id} · ${row.object_id ?? 'Không có bbox'} ↔ ${row.cuboid_id ?? 'Không có cuboid'}`, row.case_id
+  )));
+  document.getElementById('save').disabled = frame.cases.length === 0;
+  canvas.width = frame.width;
+  canvas.height = frame.height;
+  changeCase();
+  previous.disabled = index === 0;
+  next.disabled = index === frames.length - 1;
+  status.textContent = `Đang mở ảnh ${frame.frameId}…`;
+  image.onload = () => {
+    if (current.image !== image) return;
+    status.textContent = `${index + 1}/${frames.length} · ${frame.frameId} · ${frame.bboxes.length} bbox KITTI · ${frame.projections.length} cuboid 3D`;
+    draw();
+  };
+  image.onerror = () => {
+    if (current.image === image) status.textContent = `Không đọc được ảnh ${frame.frameId}.`;
+  };
+  image.src = `images/${frame.frameId}.png`;
+}
+
+select.onchange = load;
+previous.onclick = () => { select.selectedIndex -= 1; load(); };
+next.onclick = () => { select.selectedIndex += 1; load(); };
+for (const input of [bbox, cuboid, ids, focus]) input.onchange = draw;
+caseSelect.onchange = changeCase;
+for (const input of [reviewer, reason]) input.oninput = () => input.setCustomValidity('');
+document.getElementById('review-form').onsubmit = event => {
+  event.preventDefault();
+  reviewer.setCustomValidity(reviewer.value.trim() ? '' : 'Nhập tên hoặc mã người duyệt.');
+  reason.setCustomValidity(reason.value.trim() ? '' : 'Nhập lý do cho kết luận.');
+  if (!event.currentTarget.reportValidity()) return;
+  decisions[caseSelect.value] = { reviewer: reviewer.value.trim(), verdict: verdict.value, reason: reason.value.trim() };
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(decisions));
+  } catch {
+    canPersist = false;
+  }
+  updateProgress();
+};
+download.onclick = () => {
+  const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
+  const lines = cases.filter(row => decisions[row.case_id]).map(row => {
+    const entry = { ...row, ...decisions[row.case_id] };
+    return csvFields.map(field => quote(entry[field])).join(',');
+  });
+  const blob = new Blob(['\uFEFF', csvFields.join(','), '\r\n', lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'M44-review-verdicts.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+updateProgress();
+load();
+</script>
+</body>
+</html>
