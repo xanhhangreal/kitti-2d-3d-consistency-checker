@@ -4,14 +4,14 @@ Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép
 
 ## Bản demo CVAT và công việc đã thực hiện
 
-- **Xem ngay:** [visualization và consistency score](examples/cvat-demo/index.html), [báo cáo baseline → pilot](examples/cvat-demo/report.json), [tổng kết phần việc đã làm](docs/implementation-summary.md).
-- **Chạy trên CVAT:** [hướng dẫn từng bước](docs/cvat-demo.md). Stack thử trên máy phát triển ở `http://127.0.0.1:18080/tasks/10` đã quét 6/6 frame; bản clone mới dùng [hai ZIP demo](examples/cvat-demo/) để tạo task của riêng mình. CVAT chính ở cổng `8080` không bị thay đổi.
-- **Kết quả ca sai tổng hợp:** 5 lỗi có đáp án, baseline không QC phát hiện 0/5; pilot dùng IoU `< 0,85` phát hiện 4/5 (**mismatch recall 80%**). Lỗi yaw là ca bỏ sót. Sai số chiếu tám đỉnh là 27,5 px trước và 0 px sau khi **khôi phục bằng oracle**, không phải công cụ tự sửa nhãn.
-- **Giới hạn:** các tỷ lệ trên chỉ thuộc bộ demo tổng hợp. Mismatch recall và reprojection error trên lỗi thật vẫn `N/A` khi chưa có kết luận độc lập/điểm ảnh tham chiếu tương ứng. Bộ demo không yêu cầu hoàn tất vòng duyệt LiDAR/Tracking.
+- **Bản thử trên KITTI thật:** [quy trình tạo lỗi và demo CVAT](docs/cvat-real-kitti-injection.md) dùng ảnh, nhãn và calibration gốc `000008/K6`; chỉ tiêm lỗi vào **bản sao nhãn**, không đổi dữ liệu nguồn. Đã chạy trên [Task CVAT thử #11](http://127.0.0.1:18080/tasks/11). [Báo cáo kết quả và hash nguồn](examples/cvat-real-kitti-injection/report.json) nằm trong Git; trang visualization và ZIP có ảnh thật chỉ nằm cục bộ trong `outputs/cvat-kitti-real-injection-v1/`.
+- **Kết quả trên ảnh thật với lỗi tạo có đáp án:** baseline không QC phát hiện 0/6; pilot IoU `< 0,85` phát hiện 5/6 (**mismatch recall 83,3% trên lỗi tiêm**). Quay yaw 180° là ca bỏ sót. Sai số chiếu tám đỉnh so với nhãn sạch là 42,0 px trước và 0 px sau khi **khôi phục oracle**, không phải công cụ tự sửa nhãn.
+- **Demo và bàn giao:** [hướng dẫn CVAT](docs/cvat-demo.md), [tổng kết phần việc](docs/implementation-summary.md). Bộ [visualization tự chứa](examples/cvat-demo/index.html) vẫn có sẵn để xem không cần dataset, nhưng dùng ảnh vẽ và được phân biệt với phép thử KITTI thật.
+- **Giới hạn:** lỗi tiêm trên ảnh thật không phải mismatch tự nhiên đã được xác nhận. Mismatch recall và reprojection error độc lập trên lỗi thật vẫn `N/A` khi chưa có kết luận độc lập/điểm ảnh tham chiếu tương ứng. Bộ demo không yêu cầu hoàn tất vòng duyệt LiDAR/Tracking.
 
 **Đích sản phẩm:** tích hợp vào mã nguồn CVAT để người dùng chạy QC cho một lô frame và duyệt các cặp cần xem lại ngay trên task. Chọn một cảnh báo để mở đúng frame, xem bbox 2D gốc cùng khung dây cuboid chiếu; QC không tự ghi đè annotation. Xem [hướng dẫn demo CVAT](docs/cvat-demo.md) hoặc [bản vá và hướng dẫn build](docs/cvat-integration.md) cho repo CVAT Community v2.74.1 của T052. Gói ZIP/XML xuất từ checker chỉ là demo cũ.
 
-**Tái sinh fixture:** chạy `python -m integration.cvat_demo_fixture --out outputs/cvat-synthetic-v2` sau khi cài [requirements](requirements.txt). Gói demo đã tạo sẵn nằm trong [examples/cvat-demo/](examples/cvat-demo/).
+**Tái sinh fixture:** sau khi cài [requirements](requirements.txt), chạy `python -m integration.cvat_kitti_injection_demo --dataset "C:/path/to/KITTI/object" --out outputs/cvat-kitti-real-injection-v1` cho ảnh KITTI thật. Bộ ảnh vẽ tự chứa trong [examples/cvat-demo/](examples/cvat-demo/) có thể tái sinh bằng `python -m integration.cvat_demo_fixture --out outputs/cvat-synthetic-v2`.
 
 **Bàn giao hiện tại:** Task QC 2D và duyệt mù trong job 3D đã nghiệm thu trên stack thử. Lô LiDAR A/B/C có 50 frame, 330 ca duyệt, 110 cặp có điểm và 3 cảnh báo vận hành. Đã duyệt 64 bbox chưa ghép; verdict cho 110 cặp có điểm còn thiếu nên precision/recall vẫn N/A. Xem [HANDOFF](HANDOFF.md#tiếp-tục-ở-session-mới) để mở demo, tìm đúng hồ sơ hoặc nạp CSV kết luận.
 

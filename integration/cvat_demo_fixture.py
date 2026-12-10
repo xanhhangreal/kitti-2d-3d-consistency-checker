@@ -1,8 +1,8 @@
 """Generate a self-contained synthetic KITTI Object/CVAT QC demonstration.
 
 The 2D box and eight reference image points are computed from a clean 3D car.
-Only the 3D X coordinate is perturbed in the two negative cases. This is a
-controlled fixture, not an estimate of performance on real annotations.
+The errors perturb X, depth, yaw, or the 2D box. This portable fixture uses
+drawn images; use cvat_kitti_injection_demo for an actual KITTI Object image.
 """
 
 from __future__ import annotations
@@ -85,7 +85,9 @@ main{{max-width:1250px;margin:auto;padding:36px 22px}} h1{{font-size:2.1rem;marg
 .grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:18px}}
 .image{{position:relative}} img,svg{{display:block;width:100%}} svg{{position:absolute;inset:0;height:100%}}
 .body{{padding:16px}} .tag{{float:right;color:#79deac;font-weight:700}} .tag.FLAG{{color:#ff9b87}} p{{line-height:1.5}}
+a{{color:#8de0ff}}
 </style><main><h1>M44 · Visualization + consistency score</h1>
+<p class="muted"><b>Bản minh họa ảnh vẽ.</b> Để thử cùng các lỗi này trên ảnh và calibration KITTI Object thật, xem <a href="../../docs/cvat-real-kitti-injection.md">hướng dẫn demo KITTI thật</a>; ảnh thật không được đưa vào Git.</p>
 <p class="muted">Ca tổng hợp có đáp án biết trước; xanh lá = bbox 2D, xanh dương = bao hình chiếu 3D. Không phải đánh giá trên nhãn thật.</p>
 <section class="metrics"><div>Mismatch recall — baseline không QC<b>0/{report['injected_cases']} · 0%</b></div>
 <div>Mismatch recall — pilot QC IoU &lt; 0.85<b>{report['synthetic_mismatch_recall']:.0%} · {report['detected_cases']}/{report['injected_cases']}</b></div>

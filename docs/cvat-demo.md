@@ -1,5 +1,7 @@
 # Demo M44 trên CVAT thử
 
+**Bản thử mới trên ảnh KITTI Object thật:** xem [hướng dẫn tiêm lỗi vào bản sao nhãn và chạy trên CVAT](./cvat-real-kitti-injection.md). Phần tự chứa dưới đây dùng ảnh minh họa tự vẽ để clone Git xem ngay, không thay thế phép thử trên ảnh thật.
+
 ## Demo tự chứa cho bản nộp (ca sai tổng hợp)
 
 Bộ sáu frame và trang visualization **không cần dataset KITTI** đã lưu trong [`examples/cvat-demo/`](../examples/cvat-demo/). Có thể mở trực tiếp [`index.html`](../examples/cvat-demo/index.html), dùng hai ZIP ở cùng thư mục để nhập CVAT và xem [`report.json`](../examples/cvat-demo/report.json). Để tái sinh bộ này từ mã:
