@@ -39,17 +39,22 @@ def _read_member(root: Path, folder: str, filename: str) -> tuple[bytes, str]:
     raise FileNotFoundError(f"Missing {extracted} and archive {archive}")
 
 
+def decode_png(image_bytes: bytes, image_path: str) -> np.ndarray:
+    image = None
+    if image_bytes:
+        image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError(f"Cannot decode PNG: {image_path}")
+    return image
+
+
 def load_frame(root: Path, frame_id: str) -> Frame:
     if not re.fullmatch(r"[0-9]{6}", frame_id):
         raise ValueError("Frame ID must have exactly six digits (e.g. 000008)")
     image_bytes, image_path = _read_member(root, "image_2", f"{frame_id}.png")
     label_bytes, label_path = _read_member(root, "label_2", f"{frame_id}.txt")
     calib_bytes, calib_path = _read_member(root, "calib", f"{frame_id}.txt")
-    image = None
-    if image_bytes:
-        image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-    if image is None:
-        raise ValueError(f"Cannot decode PNG: {image_path}")
+    image = decode_png(image_bytes, image_path)
     return Frame(frame_id, image, label_bytes.decode("utf-8"), calib_bytes.decode("utf-8"), {
         "image": image_path, "labels": label_path, "calibration": calib_path,
     })

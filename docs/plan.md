@@ -2,7 +2,9 @@
 
 **Giai đoạn 1:** sửa mã nguồn CVAT để kiểm tra theo lô các cặp bbox 2D – cuboid 3D đã ghép của lớp `Car` trong KITTI Object, rồi xếp các cặp đáng nghi để người duyệt xem trên ảnh ngay trong CVAT. **Giai đoạn 2:** mở rộng sang KITTI Tracking để theo cùng xe qua nhiều frame; không phải điều kiện của bản tích hợp KITTI Object.
 
-## Trạng thái bàn giao — 08/12/2026
+## Trạng thái bàn giao
+
+**Cập nhật Tracking:** Phần demo CVAT đã hoàn tất. Mốc 2.1–2.2 đã chạy trên sequence thật `0000`. Mốc 2.3 đã giao sáu đoạn duyệt mù từ `0000` và `0001`; đang chờ verdict. Mốc 2.4 đã có [CLI đánh giá](../README.md#đánh-giá-kết-luận-theo-đoạn), kiểm thử trên dữ liệu tổng hợp và chạy kiểm tra độ phủ với manifest thật. Kết quả định lượng của Giai đoạn 1 vẫn là luồng riêng.
 
 **Cập nhật 09/12/2026:** Đã duyệt và nhập thêm lô seed 45 (24 frame, 92 xe) từ hai CSV vào hồ sơ theo frame; chạy đánh giá và 7 kiểm thử đều thành công. Người dùng đã đính chính hai dòng nguồn `Nhãn sai` ở `002230/K4,K9`: nhãn đúng nhưng che khuất quá nhiều nên lượt duyệt không thể xác định chắc; bản chuẩn ghi `chưa đủ căn cứ`, **không** coi là mismatch 2D–3D. Lô mới có 43 `khớp`, 49 `chưa đủ căn cứ`, **0 `lệch rõ`**; `threshold=null`, precision/recall vẫn N/A. Xem [biên bản lô seed 45](batch-45-review.md). Các số của lô seed 44 bên dưới vẫn giữ làm lịch sử, không gộp để chọn ngưỡng.
 
@@ -22,7 +24,7 @@
 
 ### Đã thực hiện
 
-1. Xây dựng checker Python ngoại tuyến: đọc ba ZIP `image_2`, `label_2`, `calib`; lấy bbox 2D và cuboid 3D từ cùng dòng `Car`; chiếu tám đỉnh bằng `P2`; tính IoU, sai lệch biên và trạng thái `PASS`/`FLAG`/`REVIEW`. Mã nguồn ở `kitti_checker/`, hướng dẫn ở [README](../README.md). Bộ 14 kiểm thử Python bao gồm cả kiểm tra xuất cảnh báo và đánh giá CSV verdict LiDAR.
+1. Xây dựng checker Python ngoại tuyến: đọc ba ZIP `image_2`, `label_2`, `calib`; lấy bbox 2D và cuboid 3D từ cùng dòng `Car`; chiếu tám đỉnh bằng `P2`; tính IoU, sai lệch biên và trạng thái `PASS`/`FLAG`/`REVIEW`. Mã nguồn ở `kitti_checker/`, hướng dẫn ở [README](../README.md). Bộ 25 kiểm thử Python bao gồm cả xuất cảnh báo, đánh giá CSV verdict, đối soát trường hợp LiDAR chưa ghép và Tracking.
 2. Hoàn thành mốc frame `000008`: sáu xe có overlay và CSV; 48 đỉnh khớp bản chuyển công thức KITTI devkit với sai khác tối đa `1,17 × 10⁻¹³ px`. Người duyệt kết luận K2/K4/K5/K6 `khớp`, K1/K3 `chưa đủ căn cứ`; không có `lệch rõ`. Tạo 44 biến thể lỗi từ bốn cặp `khớp`, ghi tại `outputs/000008/variants.csv`.
 3. Chuẩn bị và duyệt lô độc lập với IoU gồm tám frame / 36 xe, chia trước thành 19 xe hiệu chỉnh và 17 xe đánh giá (`outputs/batch/splits.csv`). Frame `004261` không có `Car`. CSV gộp do người duyệt cung cấp được lưu tại `outputs/batch/review.csv`; các quyết định đã được chuẩn hóa và đưa vào CSV của từng frame. Bản trước khi sửa mã nhầm `K31` nằm tại `outputs/batch/review.before-final-correction.csv`. Theo xác nhận cuối: `005748/K12` là `khớp`; `000956/K3` và `005748/K4`, `K5` là `chưa đủ căn cứ` vì người duyệt không thấy xe; dòng `005748/K31` bị bỏ vì gõ nhầm. Không suy đoán xe `K31` tương ứng dòng nào.
 4. Đã chạy `python -m kitti_checker evaluate --batch outputs/batch`. Tập hiệu chỉnh: **9 khớp, 10 chưa đủ căn cứ, 0 lệch rõ**. Tập đánh giá: **13 khớp, 4 chưa đủ căn cứ, 0 lệch rõ**. Tạo `outputs/batch/originals.csv`, `variants.csv` (242 biến thể từ 22 cặp khớp) và `report.json`. Trong tập hiệu chỉnh, IoU trung bình giảm khoảng `0,185 / 0,336 / 0,570` khi dịch X thêm `0,25 / 0,5 / 1 m`; quay yaw 180° gần như không đổi hình bao.
@@ -31,13 +33,13 @@
 
 - **Chưa có ca lệch thật được xác nhận** trong hai tập, nên không thể tối ưu ngưỡng F1 và không thể báo precision, mismatch recall hay lợi ích xếp hạng IoU trên lỗi thật. `report.json` ghi `threshold`, `precision`, `mismatch_recall` là `null`. Vì chưa có ngưỡng, checker gán `REVIEW` cho mọi cặp trong báo cáo; `review_rate=1.0` ở đây **không** phải tỷ lệ mơ hồ của người duyệt (người duyệt có 14/36 cặp `chưa đủ căn cứ`). Không gọi kết quả này là mô hình đã phát hiện lỗi thật.
 - 242 biến thể chỉ đo độ nhạy IoU của lỗi tạo; chưa có tỷ lệ `FLAG` có nghĩa vì chưa hiệu chỉnh ngưỡng. Ca yaw 180° minh họa giới hạn của hộp bao 2D. Chưa xác minh chiều sâu/kích thước thật bằng LiDAR.
-- Lô tám frame là thử nghiệm quy trình nhỏ, chưa phải đánh giá trên toàn bộ 200 ảnh hay bộ KITTI Object. Giai đoạn 2 KITTI Tracking và HTML cuối dự án chưa làm.
+- Lô tám frame là thử nghiệm quy trình nhỏ, chưa phải đánh giá trên toàn bộ 200 ảnh hay bộ KITTI Object. Giai đoạn 2 có trình xem và cảnh báo thí điểm; chưa có đánh giá trên sequence Tracking thật.
 
 ### Việc tiếp theo cho session mới
 
-1. Duyệt 110 cặp đã ghép A/B/C và [đánh giá cùng lần chạy](cvat-integration.md#ghi-và-đánh-giá-kết-luận-độc-lập). Không làm lại 64 bbox chưa ghép; kiểm tra riêng nhóm 23 bbox không che/cắt biên mà chưa có cặp để phân biệt thiếu cuboid với lỗi ghép. Phân xử verdict mâu thuẫn và giữ ca không đủ căn cứ ngoài mẫu số. Khi chuyển môi trường, kiểm tra lại Task QC 2D và luồng duyệt mù job 3D theo [HANDOFF](../HANDOFF.md#tiếp-tục-ở-session-mới).
+1. Duyệt 110 cặp đã ghép A/B/C và [đánh giá cùng lần chạy](cvat-integration.md#ghi-và-đánh-giá-kết-luận-độc-lập). Không làm lại 64 bbox chưa ghép. [Đã đối soát 23 bbox nhìn rõ](cvat-integration.md#đối-soát-23-bbox-nhìn-rõ-nhưng-chưa-ghép) và không tìm được ứng viên qua điều kiện ghép 3D; nếu cần bổ sung nhãn, mở point cloud để xác nhận xe có đủ điểm. Phân xử verdict mâu thuẫn và giữ ca không đủ căn cứ ngoài mẫu số. Khi chuyển môi trường, kiểm tra lại Task QC 2D và luồng duyệt mù job 3D theo [HANDOFF](../HANDOFF.md#tiếp-tục-ở-session-mới).
 2. Lấy thêm frame **trước khi xem IoU**, chia hiệu chỉnh/đánh giá cấp frame và duyệt độc lập. Chỉ khi có ca `lệch rõ` thực sự trên ảnh gốc cùng ca `khớp` ở tập hiệu chỉnh mới chọn ngưỡng F1; không biến `chưa đủ căn cứ` thành `lệch rõ`, không dùng lỗi tạo hay tập đánh giá để chọn ngưỡng. Nếu vẫn không có ca lệch thật, giữ recall là N/A và báo riêng thay đổi IoU của lỗi tạo.
-3. Sau khi có ngưỡng, chạy lại checker/báo cáo, ghi số đếm báo nhầm, bỏ sót, tỷ lệ REVIEW và so ưu tiên IoU thấp với chọn ngẫu nhiên ở cùng ngân sách duyệt. Chỉ chuyển sang Giai đoạn 2 khi nghiệm thu rõ kết quả Giai đoạn 1 và chuẩn bị KITTI Tracking.
+3. Sau khi có ngưỡng, chạy lại checker/báo cáo, ghi số đếm báo nhầm, bỏ sót, tỷ lệ REVIEW và so ưu tiên IoU thấp với chọn ngẫu nhiên ở cùng ngân sách duyệt. Việc này không chặn triển khai thí điểm Tracking sau khi demo Giai đoạn 1 đã hoàn tất.
 
 ## 1. Bằng chứng để dùng một cặp nhãn làm mẫu chuẩn
 
@@ -122,6 +124,10 @@ Lấy mẫu ảnh gốc độc lập với IoU. Khi nhiều ngưỡng cho cùng 
 ## 3. Giai đoạn 2 — KITTI Tracking, kiểm tra cùng xe qua nhiều frame
 
 Đơn vị duyệt là một đoạn liên tiếp của một xe trong một sequence có nhãn. Dùng track ID do KITTI cung cấp. Thứ tự mã ảnh của bộ Object không xác lập quan hệ thời gian. KITTI Tracking cung cấp 21 sequence training cùng ảnh trái, calibration, nhãn và gói GPS/IMU. [KITTI Tracking](https://www.cvlibs.net/datasets/kitti/eval_tracking.php)
+
+**Mốc 2.1–2.2:** chọn track, mở ba frame liên tiếp, xuất số đo từng biên và cảnh báo có liên kết bằng chứng. Biên lấy hình bao chiếu trừ bbox gốc sau khi cắt theo biên ảnh; số dương dịch phải/xuống, số âm dịch trái/lên. Cảnh báo một frame cần vượt 20% kích thước bbox so với *cả hai* frame kề đang tương đồng. Cảnh báo kéo dài cần cùng biên lệch tối thiểu 15% cùng hướng trong ba frame; các khoảng chồng nhau của nhiều biên được gộp, giữ khoảng riêng từng biên. Chuỗi tổng hợp phát hiện đúng một frame đột ngột và một đoạn kéo dài. Sequence thật `0000` có 9 track `Car`, 61 quan sát `MEASURED`, 182 `REVIEW`, 0 cảnh báo ở ngưỡng vận hành. Không diễn giải 0 cảnh báo thành 0 lỗi thật.
+
+**Mốc 2.3–2.4:** đã xuất sáu đoạn duyệt mù, chọn bằng seed 44 từ `0000` và `0001` mà không dùng IoU/cảnh báo. Mẫu này thử quy trình, **không dùng làm tập giữ riêng**. Lệnh `track-evaluate` so thứ tự ưu tiên và định vị sự kiện của hai cách trên cùng mẫu. Nó xác nhận nguồn theo manifest, tách nhóm sequence khi có split, thử dịch X trên các đoạn sạch đã duyệt và giữ báo cáo lỗi tạo riêng. Hiện báo cáo pilot ghi 6/6 đoạn chờ; chưa công bố độ chính xác hay lợi ích của cảnh báo theo thời gian. Khi có kết luận, chạy lại pilot và giữ một nhóm sequence mới để đánh giá chính thức trước khi chọn ngưỡng.
 
 | Mốc | Việc thực hiện | Điều kiện hoàn thành |
 |---|---|---|

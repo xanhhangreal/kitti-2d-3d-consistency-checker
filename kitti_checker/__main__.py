@@ -9,10 +9,21 @@ from .labels import parse_cars, parse_p2
 from .pilot import write_pilot
 from .reference import verify_projection
 from .render import write_blind_review
+from .tracking import export_sequence
+from .tracking_eval import Settings, evaluate_tracking
+from .tracking_review import prepare_tracking_review
+
+
+def dataset_root(root: Path, tracking: bool) -> Path:
+    image_folder, archive, child = (("image_02", "data_tracking_image_2.zip", "Tracking") if tracking else
+                                    ("image_2", "data_object_image_2.zip", "object"))
+    if (root / child).is_dir() and not (root / archive).is_file() and not (root / "training" / image_folder).is_dir():
+        return root / child
+    return root
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Offline KITTI Object consistency checker")
+    parser = argparse.ArgumentParser(description="Offline KITTI Object and Tracking consistency checker")
     parser.add_argument("--dataset", type=Path, default=Path("../6. Dataset/KITTI"))
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
@@ -43,7 +54,32 @@ def main() -> None:
     selection.add_argument("--manifest", type=Path, help="Split manifest containing the frames to scan")
     scan.add_argument("--threshold", type=float, required=True, help="Operational IoU threshold in [0, 1]")
     scan.add_argument("--out", type=Path, required=True, help="New directory for CSV and CVAT output")
+    track = commands.add_parser("track", help="Inspect a KITTI Tracking sequence and find temporal QC events")
+    track.add_argument("--sequence", required=True, help="Four-digit KITTI Tracking sequence ID")
+    track.add_argument("--track-id", type=int, help="Only export this Car track (default: all Car tracks)")
+    track.add_argument("--jump", type=float, default=0.20, help="Operating jump threshold as a bbox fraction")
+    track.add_argument("--drift", type=float, default=0.15, help="Operating sustained threshold as a bbox fraction")
+    track.add_argument("--sustained-frames", type=int, default=3, help="Minimum length of a sustained event")
+    track.add_argument("--out", type=Path, required=True, help="New directory for the tracking report and viewer")
+    track_review = commands.add_parser("track-review", help="Sample and export blind KITTI Tracking clips")
+    track_review.add_argument("--sequence", action="append", required=True, help="Four-digit sequence ID (repeatable)")
+    track_review.add_argument("--per-sequence", type=int, default=3, help="Number of clips per sequence")
+    track_review.add_argument("--clip-frames", type=int, default=12, help="Maximum clip length in frames")
+    track_review.add_argument("--seed", type=int, required=True)
+    track_review.add_argument("--out", type=Path, required=True, help="New directory for the blind review")
+    track_eval = commands.add_parser("track-evaluate", help="Compare frame and temporal QC on independently reviewed clips")
+    track_eval.add_argument("--manifest", type=Path, required=True, help="Manifest of the blind review")
+    track_eval.add_argument("--review", type=Path, action="append", required=True, help="Verdict CSV (repeatable)")
+    track_eval.add_argument("--out", type=Path, required=True, help="New JSON report")
+    track_eval.add_argument("--budget", type=float, default=.10, help="Fraction of clips to open for each method")
+    track_eval.add_argument("--iou-threshold", type=float, default=.85, help="Fixed per-frame IoU operating threshold")
+    track_eval.add_argument("--jump", type=float, default=.20, help="Fixed temporal jump threshold as a bbox fraction")
+    track_eval.add_argument("--drift", type=float, default=.15, help="Fixed temporal sustained threshold as a bbox fraction")
+    track_eval.add_argument("--sustained-frames", type=int, default=3, help="Minimum length of a sustained event")
+    track_eval.add_argument("--split", type=Path, help="Predeclared calibration and evaluation sequence lists (JSON)")
+    track_eval.add_argument("--shift-x", type=float, help="Optional camera-X shift in meters, only for reviewed clean clips")
     args = parser.parse_args()
+    args.dataset = dataset_root(args.dataset, args.command in ("track", "track-review", "track-evaluate"))
     try:
         if args.command == "sample":
             prepare_sample(args.dataset, args.out, args.calibration, args.evaluation, args.seed,
@@ -59,6 +95,24 @@ def main() -> None:
             counts = scan_batch(args.dataset, args.out, frame_ids, args.threshold)
             print(f"{len(frame_ids)} frames: {counts['flag']} FLAG, {counts['review']} REVIEW, "
                   f"{counts['pass']} PASS, {counts['no_car']} NO_CAR: {args.out}")
+            return
+        if args.command == "track":
+            report = export_sequence(args.dataset, args.out, args.sequence, args.track_id,
+                                     args.jump, args.drift, args.sustained_frames)
+            print(f"{report['tracks']} tracks, {report['observations']} observations, "
+                  f"{sum(report['events'].values())} QC events: {args.out / 'index.html'}")
+            return
+        if args.command == "track-review":
+            count = prepare_tracking_review(args.dataset, args.out, args.sequence, args.per_sequence,
+                                            args.clip_frames, args.seed)
+            print(f"{count} blind clips: {args.out / 'index.html'}")
+            return
+        if args.command == "track-evaluate":
+            settings = Settings(args.iou_threshold, args.jump, args.drift, args.sustained_frames, args.budget)
+            report = evaluate_tracking(args.dataset, args.manifest, args.review, args.out, settings,
+                                       args.split, args.shift_x)
+            pending = sum(len(part["pending_case_ids"]) for part in report["partitions"].values())
+            print(f"{pending} clips awaiting review: {args.out}")
             return
         if args.command in ("check", "stress"):
             if args.threshold is not None and not 0 <= args.threshold <= 1:

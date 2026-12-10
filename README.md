@@ -6,6 +6,8 @@ Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép
 
 **Bàn giao hiện tại:** Task QC 2D và duyệt mù trong job 3D đã nghiệm thu trên stack thử. Lô LiDAR A/B/C có 50 frame, 330 ca duyệt, 110 cặp có điểm và 3 cảnh báo vận hành. Đã duyệt 64 bbox chưa ghép; verdict cho 110 cặp có điểm còn thiếu nên precision/recall vẫn N/A. Xem [HANDOFF](HANDOFF.md#tiếp-tục-ở-session-mới) để mở demo, tìm đúng hồ sơ hoặc nạp CSV kết luận.
 
+**Giai đoạn 2:** đã chạy [lệnh `track`](#giai-đoạn-2--kitti-tracking) trên sequence thật `0000` và chuẩn bị gói duyệt mù sáu đoạn từ `0000` và `0001`. [Lệnh `track-evaluate`](#đánh-giá-kết-luận-theo-đoạn) đã sẵn sàng nhận CSV; chưa có kết luận độc lập nên chưa công bố độ chính xác.
+
 ## Phạm vi checker hiện tại
 
 - Chạy ngoại tuyến trên CPU bằng Python, NumPy và OpenCV; không cần huấn luyện mô hình.
@@ -38,7 +40,7 @@ python -m pip install -r requirements.txt
 python -m kitti_checker --dataset "../6. Dataset/KITTI" inspect --frame 000008
 ```
 
-`--dataset` mặc định trỏ tới `../6. Dataset/KITTI`; đặt tùy chọn này trước tên lệnh. Mã frame có đúng sáu chữ số, kể cả số 0 ở đầu. Cung cấp thư mục chứa `training/` đã giải nén hoặc các ZIP gốc sau (có thể trộn hai cách; tệp đã giải nén được ưu tiên):
+`--dataset` mặc định trỏ tới `../6. Dataset/KITTI`; khi dữ liệu được tách theo bộ, lệnh Object dùng thư mục con `object/`. Đặt tùy chọn này trước tên lệnh. Mã frame có đúng sáu chữ số, kể cả số 0 ở đầu. Cung cấp thư mục chứa `training/` đã giải nén hoặc các ZIP gốc sau (có thể trộn hai cách; tệp đã giải nén được ưu tiên):
 
 | Thành phần | Đường dẫn cho frame `000008` | ZIP gốc |
 | --- | --- | --- |
@@ -220,6 +222,45 @@ python -m kitti_checker scan --frames 000008 004261 --threshold 0.99 --out outpu
 ```
 
 Đây **chỉ là smoke test**: `000008` có hai `FLAG` (K5/K6) dù cả hai đã được người duyệt xác nhận `khớp`; `004261` không có `Car`. Do đó không gọi `0.99` là ngưỡng chuẩn và không suy precision/recall từ lần quét này. **Không quét seed 46 trước khi người duyệt ghi verdict mù.** Nếu dùng `scan` để tìm ứng viên mới, giữ tập đó tách biệt với calibration/evaluation và duyệt từng ảnh trước khi coi một ca là lệch thật.
+
+## Giai đoạn 2 — KITTI Tracking
+
+Dùng **bộ Tracking training**, không dùng mã frame của KITTI Object để suy ra chuỗi. Tải ảnh trái, nhãn training và calibration từ [KITTI Tracking](https://www.cvlibs.net/datasets/kitti/eval_tracking.php). Đặt ba ZIP `data_tracking_image_2.zip`, `data_tracking_label_2.zip`, `data_tracking_calib.zip` trong cùng thư mục, hoặc giải nén giữ cấu trúc `training/image_02/<sequence>/<frame>.png`, `training/label_02/<sequence>.txt`, `training/calib/<sequence>.txt`.
+
+```powershell
+python -m kitti_checker --dataset "../6. Dataset/KITTI/Tracking" track `
+  --sequence 0000 --out outputs/tracking-0000
+```
+
+Thêm `--track-id <id>` để chỉ xuất một xe. `--out` là thư mục mới. Mở `index.html` để chọn track và xem frame trước/hiện tại/sau; mỗi cảnh báo mở đúng frame có bằng chứng. `observations.csv` ghi IoU, biên có dấu theo px và theo tỷ lệ bbox; `events.csv` ghi loại cảnh báo, khoảng frame, các biên liên quan và liên kết ảnh. `report.json` ghi nguồn nhãn/calibration, ngưỡng và số ca.
+
+Các ngưỡng mặc định là **ngưỡng vận hành chưa hiệu chỉnh**: `--jump 0.20` cho thay đổi ở một frame so với hai frame kề; `--drift 0.15 --sustained-frames 3` cho cùng biên lệch cùng hướng trong ít nhất ba frame. Frame thiếu ảnh/nhãn, bị che, cắt biên hoặc không đo được là `REVIEW` và ngắt so sánh. Đây là sai lệch đo trên ảnh, không phải phát hiện chuyển động 3D của xe. Xem [kế hoạch](docs/plan.md#3-giai-đoạn-2--kitti-tracking-kiểm-tra-cùng-xe-qua-nhiều-frame) cho phần duyệt độc lập và đánh giá còn lại.
+
+### Duyệt mù theo đoạn
+
+```powershell
+python -m kitti_checker track-review --sequence 0000 --sequence 0001 `
+  --per-sequence 3 --clip-frames 12 --seed 44 --out outputs/tracking-blind-pilot-0000-0001
+```
+
+Lệnh đọc `Tracking/` dưới thư mục dataset mặc định, lấy mẫu dựa trên track và mức che/cắt trong nhãn, không dùng IoU/cảnh báo. Mỗi đoạn có ít nhất ba frame có nhãn; mẫu gồm đoạn có ít nhất ba frame nhìn rõ liên tiếp và đoạn khó, khi cả hai nhóm có đủ mẫu. Đây là mẫu thử quy trình, không dùng để ước lượng tỷ lệ lỗi của toàn KITTI.
+
+Người duyệt mở `index.html`, xem cả đoạn, ghi **Khớp**, **Lệch rõ** hoặc **Chưa đủ căn cứ**, kèm lý do. Nếu chọn **Lệch rõ**, ghi khoảng frame bắt đầu–kết thúc; có thể ghi nhiều khoảng cách nhau bằng `;`, ví dụ `000145-000147;000151-000151`. Tải CSV kết luận sau khi duyệt; không dùng CSV trống hoặc `events.csv` làm verdict. `manifest.json` lưu danh sách ca, seed và hash nhãn/calib; gói duyệt không chứa số đo QC. Trên cùng máy, gói tạo sẵn nằm ở `outputs/M44-Tracking-6-doan-duyet-mu.zip`.
+
+### Đánh giá kết luận theo đoạn
+
+```powershell
+python -m kitti_checker track-evaluate `
+  --manifest outputs/tracking-blind-pilot-0000-0001/manifest.json `
+  --review 'C:/path/to/tracking-review.csv' --budget 0.10 `
+  --out outputs/tracking-eval-pilot/reviewed.json
+```
+
+Lệnh kiểm tra mã ca, khoảng frame và hash nhãn/calibration. Có thể lặp `--review` để ghép nhiều CSV; nếu verdict hoặc khoảng lệch trái nhau, dùng bản đã phân xử. Có thể chạy với mẫu trống để kiểm tra dữ liệu và biết ca nào còn chờ; kết quả so sánh của nhóm đó sẽ là `null`.
+
+- **Cùng ngân sách:** mỗi cách mở `ceil(budget × số đoạn)` trên cùng mẫu. Baseline ưu tiên IoU thấp nhất trong đoạn; cách theo thời gian ưu tiên tín hiệu vượt ngưỡng mạnh nhất. Tie-break theo mã ca. Đoạn `chưa đủ căn cứ` vẫn tốn lượt nếu được chọn, nhưng không được tính là báo nhầm hoặc bỏ sót. Báo riêng các sự kiện đã xác nhận nằm trong những đoạn được mở và các đoạn chỉ một cách chọn.
+- **Định vị sự kiện:** baseline gộp các frame liên tiếp dưới `--iou-threshold` (mặc định `0,85`); cách theo thời gian dùng cảnh báo đo trong cửa sổ duyệt. Nối các khoảng liền nhau của cùng track, rồi so khớp một-một với khoảng người duyệt tại IoU theo thời gian ≥ `0,50`. Báo riêng khoảng khớp, báo nhầm và bỏ sót. Đây không phải accuracy của mô hình hoặc thước đo chuyển động 3D.
+- **Lỗi tạo:** với manifest mới, chốt trước `--split` dạng `{"calibration":["0002"],"evaluation":["0003"]}`; các sequence phải khớp manifest và không được trùng giữa hai nhóm. Thêm `--shift-x 1` để thử dịch tâm cuboid theo trục X camera trên một frame hoặc trong một đoạn liên tiếp. Chỉ tạo lỗi từ các đoạn đã được xác nhận `khớp` và có đủ frame nhìn rõ, giữ đối chứng và biến thể trong cùng sequence. Báo cáo lỗi tạo tách riêng. Lệnh **không tự hiệu chỉnh** ngưỡng và không dùng sáu đoạn pilot làm tập giữ riêng.
 
 ## Hiện vật prototype CVAT
 

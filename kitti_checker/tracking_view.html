@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M44 · KITTI Tracking</title>
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display: none !important; }
+  body { font: 16px system-ui, sans-serif; margin: 0; background: #10171c; color: #edf3f6; }
+  main { width: min(1440px, 94vw); margin: 2rem auto; }
+  h1 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
+  h1, h2 { margin: 0 0 1rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .7rem 1rem; align-items: center; margin: 1rem 0; }
+  button, select, input[type=text], textarea { font: inherit; border: 1px solid #607880; border-radius: 5px; padding: .4rem .6rem; background: #203138; color: inherit; }
+  button:disabled { opacity: .55; }
+  a { color: #8edfff; }
+  :focus-visible { outline: 2px solid #8edfff; outline-offset: 3px; }
+  .panels { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: .8rem; }
+  figure { min-width: 0; margin: 0; border: 1px solid #4e636c; border-radius: 6px; overflow: hidden; background: #172228; }
+  figure.current { border-color: #88d9ee; }
+  canvas { display: block; width: 100%; height: auto; }
+  figcaption, .placeholder { padding: .7rem; }
+  figcaption { min-height: 3rem; }
+  .placeholder { min-height: 3rem; color: #f0bc7d; }
+  .bbox { color: #75f3a0; }
+  .wire { color: #7adaff; }
+  #events { margin-top: 1.5rem; }
+  #event-list { max-height: 14rem; overflow-y: auto; padding-left: 1.5rem; }
+  li { margin: .5rem 0; }
+  #review { margin-top: 1.5rem; }
+  .editor { display: grid; gap: .8rem; max-width: 56rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+  .editor label { display: grid; gap: .35rem; align-content: start; }
+  .wide { grid-column: 1 / -1; }
+  textarea { min-height: 3rem; resize: vertical; }
+  @media (max-width: 750px) { .panels { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body><main>
+  <h1 id="title">KITTI Tracking</h1>
+  <div class="controls">
+    <label><span id="track-label">Track</span> <select id="track"></select></label>
+    <button id="prev" type="button">Frame trước</button>
+    <label>Frame <select id="frame"></select></label>
+    <button id="next" type="button">Frame sau</button>
+    <label class="bbox"><input id="bbox" type="checkbox" checked> Bbox 2D</label>
+    <label class="wire"><input id="wire" type="checkbox" checked> Cuboid chiếu</label>
+  </div>
+  <div id="panels" class="panels" aria-live="polite"></div>
+  <section id="events" aria-labelledby="events-title">
+    <h2 id="events-title">Cảnh báo theo thời gian</h2>
+    <div class="controls"><a href="observations.csv">Tải số đo</a><a href="events.csv">Tải cảnh báo</a></div>
+    <ul id="event-list"></ul>
+  </section>
+  <section id="review" aria-labelledby="review-title" hidden>
+    <h2 id="review-title">Kết luận cho đoạn</h2>
+    <form id="review-form" class="editor">
+      <label>Kết luận <select id="verdict" required><option value="">Chọn kết luận</option>
+        <option value="khớp">Khớp</option><option value="lệch rõ">Lệch rõ</option>
+        <option value="chưa đủ căn cứ">Chưa đủ căn cứ</option></select></label>
+      <label>Người duyệt <input type="text" id="reviewer" required></label>
+      <label id="range-label" class="wide" hidden>Khoảng lệch (đầu-cuối, cách nhau bằng dấu chấm phẩy)
+        <input type="text" id="ranges" placeholder="000002-000004;000008-000008" disabled></label>
+      <label class="wide">Lý do <textarea id="reason" required></textarea></label>
+      <div class="controls wide"><button type="submit">Lưu kết luận</button>
+        <button type="button" id="download-review">Tải CSV kết luận</button><span role="status" id="review-progress"></span></div>
+    </form>
+  </section>
+</main>
+<script>
+'use strict';
+const model = /* TRACKING_DATA */;
+const blind = Boolean(model.reviewId);
+const track = document.getElementById('track');
+const frame = document.getElementById('frame');
+const panels = document.getElementById('panels');
+const eventList = document.getElementById('event-list');
+const prev = document.getElementById('prev');
+const next = document.getElementById('next');
+const bbox = document.getElementById('bbox');
+const wire = document.getElementById('wire');
+const pad = value => String(value).padStart(6, '0');
+let currentTrack;
+document.getElementById('title').textContent = blind ? 'KITTI Tracking · Duyệt mù theo đoạn' : `KITTI Tracking · Sequence ${model.sequence}`;
+document.getElementById('track-label').textContent = blind ? 'Đoạn' : 'Track';
+document.getElementById('events').hidden = blind;
+for (const item of model.tracks) {
+  const label = blind ? `${item.case.sequence_id} · Track ${item.id} · ${item.case.start_frame}–${item.case.end_frame}` : String(item.id);
+  track.add(new Option(label, item.case?.case_id ?? item.id));
+}
+
+function describe(reason) {
+  return reason.split(';').map(part => {
+    if (part === 'missing_image') return 'Thiếu ảnh';
+    if (part === 'missing_label') return 'Không có nhãn cho track này';
+    if (part.startsWith('occluded=')) return `Che khuất (${part.split('=')[1]})`;
+    if (part.startsWith('truncated=')) return `Cắt biên (${part.split('=')[1]})`;
+    return `Hình học không đo được (${part})`;
+  }).join(' · ');
+}
+
+function renderPanel(label, number, isCurrent) {
+  const row = currentTrack.frames[number - currentTrack.first];
+  const figure = document.createElement('figure');
+  if (isCurrent) figure.className = 'current';
+  const caption = document.createElement('figcaption');
+  caption.textContent = `${label} · ${row ? pad(number) : 'ngoài đoạn track'}`;
+  if (row?.reason) caption.textContent += ` · REVIEW: ${describe(row.reason)}`;
+  if (row?.iou != null && !row.reason) caption.textContent += ` · IoU ${row.iou.toFixed(3)}`;
+  figure.append(caption);
+  if (!row?.image) return figure;
+
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', `Frame ${pad(number)} · track ${currentTrack.id}`);
+  figure.append(canvas);
+  const photo = new Image();
+  photo.onload = () => {
+    canvas.width = photo.naturalWidth;
+    canvas.height = photo.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(photo, 0, 0);
+    ctx.lineWidth = 2;
+    if (bbox.checked && row.box) {
+      const [left, top, right, bottom] = row.box;
+      ctx.strokeStyle = '#75f3a0';
+      ctx.strokeRect(left, top, right - left, bottom - top);
+    }
+    if (wire.checked && row.wire) {
+      ctx.strokeStyle = '#7adaff';
+      ctx.beginPath();
+      for (const [start, end] of model.edges) {
+        ctx.moveTo(...row.wire[start]);
+        ctx.lineTo(...row.wire[end]);
+      }
+      ctx.stroke();
+    }
+  };
+  photo.onerror = () => {
+    const error = document.createElement('div');
+    error.className = 'placeholder';
+    error.textContent = 'Không đọc được ảnh.';
+    canvas.replaceWith(error);
+  };
+  photo.src = `${currentTrack.image_dir ?? 'images'}/${pad(number)}.png`;
+  return figure;
+}
+
+function renderFrames() {
+  const number = Number(frame.value);
+  prev.disabled = frame.selectedIndex <= 0;
+  next.disabled = frame.selectedIndex >= currentTrack.frames.length - 1;
+  panels.replaceChildren(renderPanel('Trước', number - 1, false),
+    renderPanel('Hiện tại', number, true), renderPanel('Sau', number + 1, false));
+}
+
+function selectTrack(item, number = item.first) {
+  currentTrack = item;
+  track.value = item.case?.case_id ?? item.id;
+  frame.replaceChildren(...item.frames.map((row, index) => {
+    const value = item.first + index;
+    return new Option(`${pad(value)}${row.reason ? ' · REVIEW' : ''}`, value);
+  }));
+  frame.value = number >= item.first && number < item.first + item.frames.length ? number : item.first;
+  eventList.replaceChildren();
+  for (const event of (model.events ?? []).filter(row => row.track_id === item.id)) {
+    const li = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = event.evidence;
+    link.addEventListener('click', () => {
+      if (link.hash === location.hash) followLink();
+    });
+    const kind = event.kind === 'isolated' ? 'Lệch đột ngột' : 'Lệch kéo dài';
+    const first = pad(event.start_frame), last = pad(event.end_frame);
+    link.textContent = `${kind} · ${first === last ? first : `${first}–${last}`}`;
+    li.append(link, ` · ${event.edges}`);
+    eventList.append(li);
+  }
+  if (!eventList.childElementCount) {
+    const li = document.createElement('li');
+    li.textContent = 'Không có cảnh báo cho track này.';
+    eventList.append(li);
+  }
+  renderFrames();
+}
+
+function followLink() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const item = model.tracks.find(entry => blind ? entry.case.case_id === params.get('case') : String(entry.id) === params.get('track')) ?? model.tracks[0];
+  const target = params.get('frame');
+  selectTrack(item, target === null ? item.first : Number(target));
+}
+track.onchange = () => selectTrack(model.tracks[track.selectedIndex]);
+frame.onchange = bbox.onchange = wire.onchange = renderFrames;
+prev.onclick = () => { frame.selectedIndex--; renderFrames(); };
+next.onclick = () => { frame.selectedIndex++; renderFrames(); };
+window.addEventListener('hashchange', followLink);
+followLink();
+
+if (blind) {
+  const form = document.getElementById('review-form');
+  const verdict = document.getElementById('verdict');
+  const reviewer = document.getElementById('reviewer');
+  const ranges = document.getElementById('ranges');
+  const rangeLabel = document.getElementById('range-label');
+  const reason = document.getElementById('reason');
+  const download = document.getElementById('download-review');
+  const progress = document.getElementById('review-progress');
+  const storageKey = `m44-tracking-review:${model.reviewId}`;
+  const decisions = new Map();
+  let persists = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    for (const entry of model.tracks) {
+      const value = saved[entry.case.case_id];
+      if (value) decisions.set(entry.case.case_id, value);
+    }
+  } catch { persists = false; }
+
+  function updateReview() {
+    rangeLabel.hidden = verdict.value !== 'lệch rõ';
+    ranges.disabled = rangeLabel.hidden;
+    ranges.required = !rangeLabel.hidden;
+    ranges.setCustomValidity('');
+    download.disabled = decisions.size === 0;
+    progress.textContent = `Đã lưu ${decisions.size}/${model.tracks.length} đoạn.` +
+      (persists ? '' : ' Bản nháp chỉ ở tab này; hãy tải CSV.');
+  }
+
+  function loadDecision() {
+    const saved = decisions.get(currentTrack.case.case_id);
+    if (saved) reviewer.value = saved.reviewer;
+    verdict.value = saved?.verdict ?? '';
+    ranges.value = saved?.mismatch_ranges ?? '';
+    reason.value = saved?.reason ?? '';
+    reviewer.setCustomValidity('');
+    reason.setCustomValidity('');
+    updateReview();
+  }
+
+  function normalizeRanges() {
+    const parsed = ranges.value.trim().split(';').map(part => /^(\d{1,6})\s*-\s*(\d{1,6})$/.exec(part.trim()));
+    if (parsed.some(part => !part)) return null;
+    const intervals = parsed.map(part => [Number(part[1]), Number(part[2])]).sort((a, b) => a[0] - b[0]);
+    let previousEnd = currentTrack.first - 2;
+    for (const [first, last] of intervals) {
+      if (first < currentTrack.first || first > last || last >= currentTrack.first + currentTrack.frames.length || first <= previousEnd + 1) return null;
+      const rows = currentTrack.frames.slice(first - currentTrack.first, last - currentTrack.first + 1);
+      if (rows.some(row => !row.image || row.reason.includes('missing_label'))) return null;
+      previousEnd = last;
+    }
+    return intervals.map(([first, last]) => `${pad(first)}-${pad(last)}`).join(';');
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const intervals = verdict.value === 'lệch rõ' ? normalizeRanges() : '';
+    if (intervals === null) ranges.setCustomValidity('Nhập khoảng hợp lệ trong đoạn, không chứa frame thiếu ảnh/nhãn; gộp các khoảng liền nhau.');
+    if (!reviewer.value.trim()) reviewer.setCustomValidity('Nhập tên người duyệt.');
+    if (!reason.value.trim()) reason.setCustomValidity('Nhập lý do.');
+    if (!form.reportValidity()) return;
+    decisions.set(currentTrack.case.case_id, {verdict: verdict.value, mismatch_ranges: intervals,
+      reason: reason.value.trim(), reviewer: reviewer.value.trim()});
+    try { localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(decisions))); }
+    catch { persists = false; }
+    updateReview();
+  });
+
+  download.addEventListener('click', () => {
+    const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
+    const rows = [model.reviewFields.map(quote).join(',')];
+    for (const entry of model.tracks) {
+      const decision = decisions.get(entry.case.case_id);
+      if (!decision) continue;
+      const row = {...entry.case, ...decision};
+      rows.push(model.reviewFields.map(field => quote(row[field])).join(','));
+    }
+    const url = URL.createObjectURL(new Blob(['\uFEFF', rows.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'tracking-review-' + model.reviewId.slice(0, 12) + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  verdict.addEventListener('change', updateReview);
+  for (const field of [reviewer, reason, ranges]) field.addEventListener('input', () => field.setCustomValidity(''));
+  track.addEventListener('change', loadDecision);
+  window.addEventListener('hashchange', loadDecision);
+  document.getElementById('review').hidden = false;
+  loadDecision();
+}
+</script>
+</body></html>
