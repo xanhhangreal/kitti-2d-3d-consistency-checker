@@ -1,5 +1,9 @@
 # KITTI 2D–3D Consistency Checker
 
+## Real-KITTI synthetic LiDAR cuboid error dataset
+
+The separate [generation and handoff guide](docs/synthetic_kitti_dataset.md) documents the 40-frame KITTI Object pilot, deterministic generator, validator, per-sample preview/replay CLI, and exact-vertex `m44.synthetic.kitti.v1` schema. This work does not modify the checker or its thresholds. Generated data stays under ignored `outputs/synthetic_kitti_v1_reviewed/`.
+
 Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép cặp của xe **Car** trong KITTI Object. Mục tiêu là xếp ưu tiên các cặp có khả năng lệch để người duyệt kiểm tra nhanh trên ảnh.
 
 ## Bản demo CVAT và công việc đã thực hiện

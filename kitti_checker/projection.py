@@ -31,7 +31,7 @@ def project_points(points: np.ndarray, p2: np.ndarray) -> np.ndarray:
     return pixels
 
 
-def project_car(car: Car, p2: np.ndarray) -> np.ndarray:
+def camera_corners(car: Car) -> np.ndarray:
     h, w, length = car.dimensions
     if not all(math.isfinite(size) and size > 0 for size in car.dimensions):
         raise ProjectionError("invalid_dimensions")
@@ -44,7 +44,11 @@ def project_car(car: Car, p2: np.ndarray) -> np.ndarray:
     rotation = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
     with np.errstate(over="ignore", invalid="ignore"):
         points = corners @ rotation.T + car.location
-    return project_points(points, p2)
+    return points
+
+
+def project_car(car: Car, p2: np.ndarray) -> np.ndarray:
+    return project_points(camera_corners(car), p2)
 
 
 def envelope(pixels: np.ndarray) -> tuple[float, ...]:
