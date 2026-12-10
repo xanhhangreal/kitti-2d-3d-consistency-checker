@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const [checkout, inputPath, outputPath] = process.argv.slice(2);
 const core = pathToFileURL(resolve(checkout, 'cvat-ui/src/utils/m44-cuboid-qc.ts'));
-const { assess, buildProjectedCuboidsFromCVAT, realScene } = await import(core);
+const { area, assess, buildProjectedCuboidsFromCVAT, metric, realScene } = await import(core);
 const frames = JSON.parse(readFileSync(inputPath, 'utf8'));
 const unpairedReasons = new Map([
     ['Ngoài ảnh', 'Hình chiếu không có diện tích trong ảnh camera trái'],
@@ -13,7 +13,32 @@ const unpairedReasons = new Map([
     ['Chưa có cặp xác nhận', 'Chưa có cuboid CVAT được công cụ ghép với bbox KITTI này'],
 ]);
 
-const results = frames.map(({ batch, frameId, width, height, labels, cal, cuboids }) => {
+function matchEvidence(refs, projected, rows, names) {
+    const visible = projected.filter((cuboid) => area(cuboid.box) > 0);
+    const rowsByCuboid = new Map(rows.filter((row) => row.cuboid_id).map((row) => [row.cuboid_id, row]));
+    return refs.map((ref) => {
+        const candidates = visible.flatMap((cuboid) => {
+            const { iou, m, valid, rank } = metric(cuboid, ref);
+            if (!valid && iou <= 0) return [];
+            const row = rowsByCuboid.get(names.get(cuboid.id));
+            return [{
+                cuboid_id: row.cuboid_id,
+                iou_2d: iou,
+                center_distance_m: m,
+                within_3d_gate: valid,
+                match_rank: rank,
+                replay_case_id: row.case_id,
+                replay_status: row.status,
+                paired_object_id: row.object_id,
+                suggested_object_id: row.suggested_object_id,
+            }];
+        }).sort((a, b) => Number(b.within_3d_gate) - Number(a.within_3d_gate) ||
+            b.match_rank - a.match_rank || a.center_distance_m - b.center_distance_m);
+        return { objectId: ref.id, visibleCuboids: visible.length, candidates };
+    });
+}
+
+const results = frames.map(({ batch, frameId, width, height, labels, cal, cuboids, auditObjectIds = [] }) => {
     const scene = realScene({ name: frameId, cal, labels }, { width, height });
     const names = new Map();
     const states = cuboids.map(({ id, points }, index) => {
@@ -52,6 +77,9 @@ const results = frames.map(({ batch, frameId, width, height, labels, cal, cuboid
         batch, frameId, width, height, rows,
         bboxes: scene.refs.map(({ id, box }) => ({ id, box })),
         projections: projected.map(({ id, lines, box }) => ({ id: names.get(id), lines, box })),
+        ...(auditObjectIds.length ? {
+            matchEvidence: matchEvidence(scene.refs.filter(({ id }) => auditObjectIds.includes(id)), projected, rows, names),
+        } : {}),
     };
 });
 

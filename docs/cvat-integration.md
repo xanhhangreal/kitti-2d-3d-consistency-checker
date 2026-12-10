@@ -169,6 +169,22 @@ CSV nhận về có 64 dòng duy nhất theo `(frame_id, object_id)`, khớp đ�
 
 Để duyệt tiếp, dùng `outputs/lidar-qc-review-paired-abc/M44-ABC-duyet-110-cap.zip`: 110 cặp trên 48 frame, không kèm điểm và giữ mã ca của `outputs/lidar-qc-review-abc/qc-results.csv`. Không cần duyệt lại 64 bbox. Phân biệt bộ này với gói đầy đủ 330 ca và giữ cả báo cáo bbox-only ngoài Git.
 
+### Đối soát 23 bbox nhìn rõ nhưng chưa ghép
+
+[Lệnh đối soát](../integration/lidar_match_audit.py) kiểm tra repo CVAT đúng commit ghim và mã băm ZIP annotation, rồi xác minh toàn bộ dòng QC tái lập trùng bảng chuẩn trước khi xuất bằng chứng. Công cụ dùng trực tiếp phép đo `metric` của M44, không tự đặt ngưỡng khác: chỉ xét cuboid có hình chiếu hữu hiệu trong ảnh, đo tâm 3D và IoU với bbox đích, rồi đối chiếu kết quả ghép của cuboid trong lần chạy gốc.
+
+```powershell
+python -m integration.lidar_match_audit --cvat "C:/path/to/T052-M44-CVAT-3D-QC" `
+  --batch A --batch B --batch C --annotations-c outputs/lidar-labeling-demo/M44-LiDAR-C-annotations-job19.zip `
+  --run outputs/lidar-qc-review-abc `
+  --review outputs/lidar-qc-review-abc/hien-unpaired-review/review-hien-unpaired-normalized.csv `
+  --out outputs/lidar-qc-review-abc/hien-match-audit
+```
+
+`--out` phải là thư mục mới; dùng `--node "C:/path/to/node.exe"` nếu chạy bằng Node hỗ trợ nạp TypeScript thay vì Docker. Đầu ra gồm `unpaired-audit.csv` (một dòng mỗi bbox), `candidate-evidence.csv` (một dòng mỗi cuboid có IoU dương hoặc đạt điều kiện khoảng cách tâm 3D), `images/` (xanh lá: bbox KITTI, xanh lam: hình bao cuboid đạt điều kiện 3D, cam: hình bao chỉ chồng trên ảnh) và `summary.json`. Không đưa các điểm đối soát vào gói duyệt mù.
+
+Kết quả trên 23 bbox / 16 frame: **21 không có cuboid nào chồng trên ảnh hoặc đạt điều kiện ghép 3D** (A: 11, B: 9, C: 1); **2 chỉ chồng nhẹ với hình chiếu của cuboid đang ghép với bbox khác** (`001708/K4` với `D1 → K1`, IoU 0,029; `004249/K6` với `D6 → K4`, IoU 0,018). Không ca nào có cuboid đủ điều kiện khoảng cách tâm 3D. Kết quả giải thích vì sao M44 không ghép với dữ liệu đã nộp, không xác nhận rằng xe có đủ điểm LiDAR để gán hay rằng nhãn bị thiếu. Khi mở lại point cloud, chỉ bổ sung cuboid nếu xác định được xe trên LiDAR; giữ nguyên 110 cặp đang duyệt.
+
 ## Việc còn mở
 
 - Đã thử job 3D có ảnh context với panel **Kiểm tra M44**. Chưa nghiệm thu đường xử lý ảnh context của nút **M44 · QC KITTI Object** ở trang Task. Không đổi stack CVAT đang chạy và không push patch lên repo nhóm.
