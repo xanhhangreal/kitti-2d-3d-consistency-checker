@@ -1,0 +1,154 @@
+{
+  "scope": "synthetic_only",
+  "threshold": 0.85,
+  "baseline": "no automated QC",
+  "pilot": "IoU flag, manual/oracle restoration illustrated separately",
+  "baseline_mismatch_recall": 0.0,
+  "injected_cases": 5,
+  "detected_cases": 4,
+  "synthetic_mismatch_recall": 0.8,
+  "baseline_vertex_reprojection_error_px": 27.452833849436917,
+  "post_oracle_restoration_vertex_reprojection_error_px": 0.0,
+  "real_data_vertex_reprojection_error_px": null,
+  "real_data_mismatch_recall": null,
+  "cases": [
+    {
+      "frame": "000008",
+      "object_id": 1,
+      "injection": "clean=0",
+      "ground_truth_mismatch": false,
+      "status": "PASS",
+      "reason": "iou_at_or_above_threshold",
+      "consistency_score": 1.0,
+      "mean_edge_error_px": 0.0,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "vertex_reprojection_error_px": 0.0
+    },
+    {
+      "frame": "900008",
+      "object_id": 1,
+      "injection": "shift_x_m=1",
+      "ground_truth_mismatch": true,
+      "status": "FLAG",
+      "reason": "iou_below_threshold",
+      "consistency_score": 0.5990916749786319,
+      "mean_edge_error_px": 18.274696262541255,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        582.1237942988138,
+        180.0,
+        728.2883170498421,
+        239.08862249050856
+      ],
+      "vertex_reprojection_error_px": 35.06622709359465
+    },
+    {
+      "frame": "910008",
+      "object_id": 1,
+      "injection": "shift_x_m=2",
+      "ground_truth_mismatch": true,
+      "status": "FLAG",
+      "reason": "iou_below_threshold",
+      "consistency_score": 0.33323285338334946,
+      "mean_edge_error_px": 36.54939252508254,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        618.292190292411,
+        180.0,
+        765.2187061064101,
+        239.08862249050856
+      ],
+      "vertex_reprojection_error_px": 70.13245418718932
+    },
+    {
+      "frame": "920008",
+      "object_id": 1,
+      "injection": "shift_depth_m=4",
+      "ground_truth_mismatch": true,
+      "status": "FLAG",
+      "reason": "iou_below_threshold",
+      "consistency_score": 0.6878515191063476,
+      "mean_edge_error_px": 8.644368924616138,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        558.8088504447167,
+        179.99999999999997,
+        679.9305203519482,
+        228.7920065728702
+      ],
+      "vertex_reprojection_error_px": 13.315891433044442
+    },
+    {
+      "frame": "930008",
+      "object_id": 1,
+      "injection": "yaw_rad=0.6",
+      "ground_truth_mismatch": true,
+      "status": "PASS",
+      "reason": "iou_at_or_above_threshold",
+      "consistency_score": 0.8949433086206637,
+      "mean_edge_error_px": 3.0635445940357044,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        550.5442351772926,
+        180.0,
+        696.1013625729712,
+        242.01052941487842
+      ],
+      "vertex_reprojection_error_px": 18.749596533356176
+    },
+    {
+      "frame": "940008",
+      "object_id": 1,
+      "injection": "shift_bbox_x_px=60",
+      "ground_truth_mismatch": true,
+      "status": "FLAG",
+      "reason": "iou_below_threshold",
+      "consistency_score": 0.4157812945038091,
+      "mean_edge_error_px": 30.0,
+      "bbox_2d": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "projected_bbox": [
+        545.9553983052166,
+        180.0,
+        691.3579279932743,
+        239.08862249050856
+      ],
+      "vertex_reprojection_error_px": 0.0
+    }
+  ]
+}

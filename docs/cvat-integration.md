@@ -6,6 +6,8 @@ Chạy kiểm tra cả lô ảnh ngay trong CVAT; xếp các cặp `Car` đáng 
 
 Đích tích hợp là [repo CVAT của thành viên T052](https://github.com/nkminh14/T052-M44-CVAT-3D-QC/tree/51c9bb3f2936871424f0f24bafeafe4a983afdc5), commit `51c9bb3f2936871424f0f24bafeafe4a983afdc5` (CVAT Community v2.74.1). [Bản vá](../integration/cvat-v2.74.1-kitti-task-qc.patch) sửa **mã nguồn CVAT**; không phải file annotation. Không trộn nó với nhánh chính của repo checker hoặc chép cả repo CVAT vào repo checker.
 
+Để trình diễn hai luồng trên stack thử, dùng [hướng dẫn demo từng bước](./cvat-demo.md). Phép chiếu cuboid CVAT trong job 3D lấy trực tiếp từ [lõi TypeScript của T052](https://github.com/nkminh14/T052-M44-CVAT-3D-QC/blob/51c9bb3f2936871424f0f24bafeafe4a983afdc5/cvat-ui/src/utils/m44-cuboid-qc.ts); runner tái lập kiểm tra đúng commit/module trước khi nạp lõi đó. Cuboid KITTI Object đã ở hệ camera nên chế độ Task QC và checker Tracking dùng `P2` trực tiếp, không áp thêm extrinsic LiDAR.
+
 | Chế độ | Đầu vào và mục đích |
 |---|---|
 | **Kiểm tra M44** của thành viên nhóm | Job 3D có cuboid đang gán trong CVAT. Ước lượng cặp tương ứng với nhãn KITTI mẫu và hiển thị phép chiếu trực tiếp từ LiDAR. Giữ nguyên mã, quy tắc và nút đang có. |
@@ -185,8 +187,21 @@ python -m integration.lidar_match_audit --cvat "C:/path/to/T052-M44-CVAT-3D-QC" 
 
 Kết quả trên 23 bbox / 16 frame: **21 không có cuboid nào chồng trên ảnh hoặc đạt điều kiện ghép 3D** (A: 11, B: 9, C: 1); **2 chỉ chồng nhẹ với hình chiếu của cuboid đang ghép với bbox khác** (`001708/K4` với `D1 → K1`, IoU 0,029; `004249/K6` với `D6 → K4`, IoU 0,018). Không ca nào có cuboid đủ điều kiện khoảng cách tâm 3D. Kết quả giải thích vì sao M44 không ghép với dữ liệu đã nộp, không xác nhận rằng xe có đủ điểm LiDAR để gán hay rằng nhãn bị thiếu. Khi mở lại point cloud, chỉ bổ sung cuboid nếu xác định được xe trên LiDAR; giữ nguyên 110 cặp đang duyệt.
 
+### Đối chiếu thêm với điểm Velodyne gốc
+
+Sau bước đối soát trên, có thể dùng lại danh sách ca đã xuất, không cần chạy CVAT lần nữa:
+
+```powershell
+python -m integration.lidar_point_evidence --audit outputs/lidar-qc-review-abc/hien-match-audit/unpaired-audit.csv `
+  --dataset "../6. Dataset/KITTI/object" --out outputs/lidar-point-evidence-abc
+```
+
+[Công cụ](../integration/lidar_point_evidence.py) đọc scan theo frame trong `data_object_velodyne.zip`, chuyển điểm sang hệ camera bằng `Tr_velo_to_cam` rồi `R0_rect`, và chiếu bằng `P2`. Dùng ảnh, nhãn và calibration KITTI Object của cùng bộ. Trong `point-evidence.csv`, ba số đếm lần lượt là điểm chiếu vào bbox 2D trên ảnh trái, điểm nằm trong cuboid **KITTI gốc** (kể cả ngoài bbox 2D), và điểm thỏa cả hai. Ảnh theo mã ca vẽ bbox xanh lá, điểm trong cuboid xanh lam và điểm chỉ trong bbox màu cam.
+
+Đã xuất đủ 23 ca / 16 frame: mỗi cuboid KITTI chứa từ 1 đến 344 điểm. Ví dụ `006577/K4` chỉ có 1 điểm; `000486/K2` có 344 điểm trong cuboid nhưng chỉ 341 điểm cũng nằm trong bbox. Điểm nằm trong một thể tích không nhất thiết thuộc về xe. Không dùng số điểm làm ngưỡng gán nhãn, không thay đổi verdict và không gửi các ảnh này trong gói duyệt mù 110 cặp.
+
 ## Việc còn mở
 
-- Đã thử job 3D có ảnh context với panel **Kiểm tra M44**. Chưa nghiệm thu đường xử lý ảnh context của nút **M44 · QC KITTI Object** ở trang Task. Không đổi stack CVAT đang chạy và không push patch lên repo nhóm.
+- Đã thử job 3D có ảnh context với panel **Kiểm tra M44**. Chưa nghiệm thu đường xử lý ảnh context của nút **M44 · QC KITTI Object** ở trang Task. UI của stack **thử** cổng `18080` đã build lại cho demo sáu ca; CVAT chính cổng `8080` không đổi và patch chưa được push vào repo CVAT của nhóm.
 - Chế độ mới đọc cặp KITTI gốc, **không** tự suy ra liên kết giữa bbox 2D và cuboid đang được chỉnh trong hai task CVAT độc lập. Nếu cần QC các annotation CVAT đã sửa, bổ sung nguồn snapshot và khóa liên kết đã xác nhận, thay vì ghép theo IoU.
 - Kết quả chế độ mới hiện tính trong phiên trình duyệt, chưa lưu thành workflow phê duyệt trên server. Chức năng live 3D của thành viên nhóm và đánh giá seed 45 là hai luồng riêng.

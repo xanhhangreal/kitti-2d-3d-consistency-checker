@@ -37,18 +37,23 @@ def parse_cars(labels: str) -> list[Car]:
     return cars
 
 
-def parse_p2(calibration: str) -> np.ndarray:
+def calibration_matrix(calibration: str, name: str, shape: tuple[int, int]) -> np.ndarray:
     rows = []
     for line in calibration.splitlines():
         key, _, values = line.partition(":")
-        if key.strip() == "P2":
+        if key.strip() == name:
             rows.append(values.split())
-    if len(rows) != 1 or len(rows[0]) != 12:
-        raise ValueError("Calibration needs exactly one P2 row with 12 values")
+    size = math.prod(shape)
+    if len(rows) != 1 or len(rows[0]) != size:
+        raise ValueError(f"Calibration needs exactly one {name} row with {size} values")
     try:
-        p2 = np.asarray(rows[0], dtype=float).reshape(3, 4)
+        matrix = np.asarray(rows[0], dtype=float).reshape(shape)
     except ValueError as exc:
-        raise ValueError("Calibration P2 has an invalid numeric value") from exc
-    if not np.isfinite(p2).all():
-        raise ValueError("Calibration P2 must be finite")
-    return p2
+        raise ValueError(f"Calibration {name} has an invalid numeric value") from exc
+    if not np.isfinite(matrix).all():
+        raise ValueError(f"Calibration {name} must be finite")
+    return matrix
+
+
+def parse_p2(calibration: str) -> np.ndarray:
+    return calibration_matrix(calibration, "P2", (3, 4))

@@ -3,7 +3,7 @@ new file mode 100644
 index 0000000..76cc115
 --- /dev/null
 +++ b/cvat-ui/src/components/task-page/m44-kitti-task-qc.tsx
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,314 @@
 +// SPDX-License-Identifier: MIT
 +
 +import React, { useEffect, useRef, useState } from 'react';
@@ -84,6 +84,9 @@ index 0000000..76cc115
 +            <Typography.Text>
 +                {`KITTI ${selected.kittiId} / K${selected.pair.objectId} — xanh lá: bbox gốc; xanh dương: cuboid chiếu`}
 +            </Typography.Text>
++            <Typography.Text strong>
++                {`Consistency score (IoU): ${selected.pair.iou?.toFixed(3) ?? 'N/A'} · Lệch biên TB: ${selected.pair.meanEdgeErrorPx?.toFixed(1) ?? 'N/A'} px · ${selected.pair.status}`}
++            </Typography.Text>
 +            {loading && <Typography.Text>Đang tải ảnh…</Typography.Text>}
 +            {error && <Alert type='error' message={error} />}
 +            <canvas ref={canvas} aria-label='Ảnh camera với bbox và cuboid chiếu'
@@ -105,7 +108,7 @@ index 0000000..76cc115
 +    const [frameFilter, setFrameFilter] = useState('');
 +    const [result, setResult] = useState<Result | null>(null);
 +    const [selected, setSelected] = useState<Candidate | null>(null);
-+    const [view, setView] = useState<'flag' | 'review'>('flag');
++    const [view, setView] = useState<'flag' | 'review' | 'pass'>('flag');
 +    const [busy, setBusy] = useState(false);
 +    const [progress, setProgress] = useState(0);
 +    const [error, setError] = useState('');
@@ -208,6 +211,7 @@ index 0000000..76cc115
 +
 +    const flags = result ? rankedFlags(result.rows) : [];
 +    const reviews = result?.rows.filter(({ pair }) => pair.status === 'REVIEW') ?? [];
++    const passes = result?.rows.filter(({ pair }) => pair.status === 'PASS') ?? [];
 +    return (
 +        <>
 +            <Button onClick={() => setOpen(true)}>M44 · QC KITTI Object</Button>
@@ -259,28 +263,36 @@ index 0000000..76cc115
 +                    {result && (
 +                        <>
 +                            <Typography.Text>
-+                                {`${result.total - result.issues.length}/${result.total} frame đã đo · ${flags.length} FLAG · ${reviews.length} REVIEW`}
++                                {`${result.total - result.issues.length}/${result.total} frame đã đo · ${flags.length} FLAG · ${reviews.length} REVIEW · ${passes.length} PASS`}
++                            </Typography.Text>
++                            <Typography.Text type='secondary'>
++                                Consistency score = IoU giữa bbox 2D và bao hình chiếu 3D; lệch biên TB là trung bình sai khác bốn biên (px). REVIEW chỉ nói cần xem thêm, không khẳng định nhãn sai.
 +                            </Typography.Text>
 +                            {result.issues.length > 0 && (
 +                                <SectionIssues issues={result.issues} />
 +                            )}
 +                            <Space>
-+                                <Button type={view === 'flag' ? 'primary' : 'default'} onClick={() => setView('flag')}>
++                                <Button type={view === 'flag' ? 'primary' : 'default'} onClick={() => { setView('flag'); setSelected(null); }}>
 +                                    Cảnh báo theo ưu tiên
 +                                </Button>
 +                                <Button type={view === 'review' ? 'primary' : 'default'}
-+                                    onClick={() => setView('review')}
++                                    onClick={() => { setView('review'); setSelected(null); }}
 +                                >
 +                                    Chưa đủ căn cứ
 +                                </Button>
++                                <Button type={view === 'pass' ? 'primary' : 'default'} onClick={() => { setView('pass'); setSelected(null); }}>
++                                    Đạt ngưỡng
++                                </Button>
 +                            </Space>
 +                            <Table<Candidate> rowKey={(row) => `${row.frame}:${row.pair.objectId}`}
-+                                size='small' dataSource={view === 'flag' ? flags : reviews} pagination={{ pageSize: 8 }}
++                                size='small' dataSource={view === 'flag' ? flags : view === 'review' ? reviews : passes}
++                                pagination={{ pageSize: 8 }}
 +                                columns={[
 +                                    { title: 'Hạng', render: (_, row) => (view === 'flag' ? flags.indexOf(row) + 1 : '—') },
 +                                    { title: 'Frame KITTI', dataIndex: 'kittiId' },
 +                                    { title: 'Xe', render: (_, row) => `K${row.pair.objectId}` },
-+                                    { title: 'IoU', render: (_, row) => row.pair.iou?.toFixed(3) ?? '—' },
++                                    { title: 'Consistency score · IoU', render: (_, row) => row.pair.iou?.toFixed(3) ?? '—' },
++                                    { title: 'Lệch biên TB (px)', render: (_, row) => row.pair.meanEdgeErrorPx?.toFixed(1) ?? '—' },
 +                                    { title: 'Lý do', render: (_, row) => row.pair.reason },
 +                                    {
 +                                        title: 'Ảnh', render: (_, row) => (
@@ -333,7 +345,7 @@ new file mode 100644
 index 0000000..7c3fe0a
 --- /dev/null
 +++ b/cvat-ui/src/utils/m44-kitti-task-qc.ts
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,136 @@
 +// SPDX-License-Identifier: MIT
 +
 +// KITTI Object ground-truth pairs: unlike the live CVAT cuboid checker,
@@ -347,6 +359,7 @@ index 0000000..7c3fe0a
 +    status: Status;
 +    reason: string;
 +    iou: number | null;
++    meanEdgeErrorPx: number | null;
 +    bbox: Box;
 +    corners: Point[];
 +}
@@ -416,7 +429,8 @@ index 0000000..7c3fe0a
 +        const [truncated, occluded, alpha, left, top, right, bottom, h, w, length, x, y, z, yaw] = values.map(Number);
 +        const bbox: Box = [left, top, right, bottom];
 +        const pair: Pair = {
-+            objectId: index + 1, status: 'REVIEW', reason: 'Hình học không hợp lệ', bbox, iou: null, corners: [],
++            objectId: index + 1, status: 'REVIEW', reason: 'Hình học không hợp lệ', bbox, iou: null,
++            meanEdgeErrorPx: null, corners: [],
 +        };
 +        if (values.length !== 14 || !Number.isFinite(alpha) || !Number.isInteger(occluded) ||
 +            occluded < 0 || occluded > 3 || !(truncated >= 0 && truncated <= 1) ||
@@ -451,6 +465,7 @@ index 0000000..7c3fe0a
 +        if (!area(a) || !area(b)) return [pair];
 +        const intersection = area([Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
 +        pair.iou = intersection / (area(a) + area(b) - intersection);
++        pair.meanEdgeErrorPx = a.reduce((sum, edge, i) => sum + Math.abs(edge - b[i]), 0) / 4;
 +        if (occluded || truncated) {
 +            pair.reason = [occluded ? `Che khuất (${occluded})` : '', truncated ? `Cắt biên (${truncated})` : '']
 +                .filter(Boolean).join(' · ');
