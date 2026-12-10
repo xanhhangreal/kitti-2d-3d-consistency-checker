@@ -77,6 +77,8 @@ def main() -> None:
     track_eval.add_argument("--drift", type=float, default=.15, help="Fixed temporal sustained threshold as a bbox fraction")
     track_eval.add_argument("--sustained-frames", type=int, default=3, help="Minimum length of a sustained event")
     track_eval.add_argument("--split", type=Path, help="Predeclared calibration and evaluation sequence lists (JSON)")
+    track_eval.add_argument("--partition", choices=("calibration", "evaluation"),
+                            help="Run only one partition of --split")
     track_eval.add_argument("--shift-x", type=float, help="Optional camera-X shift in meters, only for reviewed clean clips")
     args = parser.parse_args()
     args.dataset = dataset_root(args.dataset, args.command in ("track", "track-review", "track-evaluate"))
@@ -110,7 +112,7 @@ def main() -> None:
         if args.command == "track-evaluate":
             settings = Settings(args.iou_threshold, args.jump, args.drift, args.sustained_frames, args.budget)
             report = evaluate_tracking(args.dataset, args.manifest, args.review, args.out, settings,
-                                       args.split, args.shift_x)
+                                       args.split, args.shift_x, args.partition)
             pending = sum(len(part["pending_case_ids"]) for part in report["partitions"].values())
             print(f"{pending} clips awaiting review: {args.out}")
             return

@@ -4,7 +4,7 @@
 
 ## Trạng thái bàn giao
 
-**Cập nhật Tracking:** Phần demo CVAT đã hoàn tất. Mốc 2.1–2.2 đã chạy trên sequence thật `0000`. Mốc 2.3 đã giao sáu đoạn duyệt mù từ `0000` và `0001`; đang chờ verdict. Mốc 2.4 đã có [CLI đánh giá](../README.md#đánh-giá-kết-luận-theo-đoạn), kiểm thử trên dữ liệu tổng hợp và chạy kiểm tra độ phủ với manifest thật. Kết quả định lượng của Giai đoạn 1 vẫn là luồng riêng.
+**Cập nhật Tracking:** Phần demo CVAT đã hoàn tất. Mốc 2.1–2.2 đã chạy trên sequence thật `0000`. Mốc 2.3 đã nhận đủ sáu đoạn duyệt mù từ `0000/0001`: 6 khớp, 0 lệch rõ. Mốc 2.4 đã chạy pilot và thử lỗi dịch, có [biên bản riêng](tracking-pilot.md). Lô v1 gồm 12 đoạn mới, đã chốt split `0002/0003` và `0004/0005`, chưa có verdict. Kết quả định lượng của Giai đoạn 1 vẫn là luồng riêng.
 
 **Cập nhật 09/12/2026:** Đã duyệt và nhập thêm lô seed 45 (24 frame, 92 xe) từ hai CSV vào hồ sơ theo frame; chạy đánh giá và 7 kiểm thử đều thành công. Người dùng đã đính chính hai dòng nguồn `Nhãn sai` ở `002230/K4,K9`: nhãn đúng nhưng che khuất quá nhiều nên lượt duyệt không thể xác định chắc; bản chuẩn ghi `chưa đủ căn cứ`, **không** coi là mismatch 2D–3D. Lô mới có 43 `khớp`, 49 `chưa đủ căn cứ`, **0 `lệch rõ`**; `threshold=null`, precision/recall vẫn N/A. Xem [biên bản lô seed 45](batch-45-review.md). Các số của lô seed 44 bên dưới vẫn giữ làm lịch sử, không gộp để chọn ngưỡng.
 
@@ -33,7 +33,7 @@
 
 - **Chưa có ca lệch thật được xác nhận** trong hai tập, nên không thể tối ưu ngưỡng F1 và không thể báo precision, mismatch recall hay lợi ích xếp hạng IoU trên lỗi thật. `report.json` ghi `threshold`, `precision`, `mismatch_recall` là `null`. Vì chưa có ngưỡng, checker gán `REVIEW` cho mọi cặp trong báo cáo; `review_rate=1.0` ở đây **không** phải tỷ lệ mơ hồ của người duyệt (người duyệt có 14/36 cặp `chưa đủ căn cứ`). Không gọi kết quả này là mô hình đã phát hiện lỗi thật.
 - 242 biến thể chỉ đo độ nhạy IoU của lỗi tạo; chưa có tỷ lệ `FLAG` có nghĩa vì chưa hiệu chỉnh ngưỡng. Ca yaw 180° minh họa giới hạn của hộp bao 2D. Chưa xác minh chiều sâu/kích thước thật bằng LiDAR.
-- Lô tám frame là thử nghiệm quy trình nhỏ, chưa phải đánh giá trên toàn bộ 200 ảnh hay bộ KITTI Object. Giai đoạn 2 có trình xem và cảnh báo thí điểm; chưa có đánh giá trên sequence Tracking thật.
+- Lô tám frame là thử nghiệm quy trình nhỏ, chưa phải đánh giá trên toàn bộ 200 ảnh hay bộ KITTI Object. Tracking đã chạy pilot trên sequence thật; chưa có kết quả trên tập giữ riêng.
 
 ### Việc tiếp theo cho session mới
 
@@ -127,7 +127,7 @@ Lấy mẫu ảnh gốc độc lập với IoU. Khi nhiều ngưỡng cho cùng 
 
 **Mốc 2.1–2.2:** chọn track, mở ba frame liên tiếp, xuất số đo từng biên và cảnh báo có liên kết bằng chứng. Biên lấy hình bao chiếu trừ bbox gốc sau khi cắt theo biên ảnh; số dương dịch phải/xuống, số âm dịch trái/lên. Cảnh báo một frame cần vượt 20% kích thước bbox so với *cả hai* frame kề đang tương đồng. Cảnh báo kéo dài cần cùng biên lệch tối thiểu 15% cùng hướng trong ba frame; các khoảng chồng nhau của nhiều biên được gộp, giữ khoảng riêng từng biên. Chuỗi tổng hợp phát hiện đúng một frame đột ngột và một đoạn kéo dài. Sequence thật `0000` có 9 track `Car`, 61 quan sát `MEASURED`, 182 `REVIEW`, 0 cảnh báo ở ngưỡng vận hành. Không diễn giải 0 cảnh báo thành 0 lỗi thật.
 
-**Mốc 2.3–2.4:** đã xuất sáu đoạn duyệt mù, chọn bằng seed 44 từ `0000` và `0001` mà không dùng IoU/cảnh báo. Mẫu này thử quy trình, **không dùng làm tập giữ riêng**. Lệnh `track-evaluate` so thứ tự ưu tiên và định vị sự kiện của hai cách trên cùng mẫu. Nó xác nhận nguồn theo manifest, tách nhóm sequence khi có split, thử dịch X trên các đoạn sạch đã duyệt và giữ báo cáo lỗi tạo riêng. Hiện báo cáo pilot ghi 6/6 đoạn chờ; chưa công bố độ chính xác hay lợi ích của cảnh báo theo thời gian. Khi có kết luận, chạy lại pilot và giữ một nhóm sequence mới để đánh giá chính thức trước khi chọn ngưỡng.
+**Mốc 2.3–2.4:** sáu đoạn pilot (seed 44) đều khớp; các ngưỡng vận hành không báo nhầm nhưng precision/recall trên lỗi thật là N/A. Trong phép thử dịch X riêng, baseline IoU định vị tốt hơn ở +0,25/+0,50 m và hai cách bằng nhau ở +1,00 m trên mẫu hiện tại. Không điều chỉnh ngưỡng bằng các ca pilot. [Lô v1](tracking-pilot.md#lô-v1-kế-tiếp-12-đoạn-chưa-duyệt) khóa hai sequence hiệu chỉnh và hai sequence giữ riêng; sau khi nhận verdict, dùng `--partition` để không chạy nhóm đánh giá trước khi chốt ngưỡng/ngân sách.
 
 | Mốc | Việc thực hiện | Điều kiện hoàn thành |
 |---|---|---|

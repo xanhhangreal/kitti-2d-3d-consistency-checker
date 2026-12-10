@@ -181,6 +181,11 @@ class TrackingEvaluationTests(unittest.TestCase):
             identities = read_csv(blind / "review.csv")
             write_review(reviews, [{**row, "verdict": CLEAN if row["track_id"] == "15" else UNCERTAIN,
                                     "reviewer": "QA", "reason": "synthetic test"} for row in identities])
+            pilot = evaluate_tracking(root, manifest, [reviews], Path(folder) / "pilot.json",
+                                      Settings(), None, 1.4)
+            self.assertEqual(set(pilot["partitions"]), {"pilot"})
+            self.assertIsNone(pilot["split_sha256"])
+            self.assertGreater(pilot["partitions"]["pilot"]["controlled_shifts"]["eligible_clean_clips"], 0)
             split = Path(folder) / "split.json"
             split.write_text('{"calibration":["0000"],"evaluation":["0001"]}', encoding="utf-8")
             report = evaluate_tracking(root, manifest, [reviews], Path(folder) / "result.json",
@@ -193,6 +198,15 @@ class TrackingEvaluationTests(unittest.TestCase):
                 self.assertGreater(variants["eligible_clean_clips"], 0)
                 self.assertEqual(variants["comparison"]["confirmed_events"], 2 * variants["eligible_clean_clips"])
                 self.assertEqual(variants["comparison"]["methods"]["temporal_edges"]["localization"]["recall"], 1)
+
+            # Calibration must not read held-out inputs, even when the manifest and review cover both.
+            (root / "training/calib/0001.txt").unlink()
+            calibration = evaluate_tracking(root, manifest, [reviews], Path(folder) / "calibration.json",
+                                            Settings(), split, 1.4, "calibration")
+            self.assertEqual(set(calibration["partitions"]), {"calibration"})
+            with self.assertRaises(FileNotFoundError):
+                evaluate_tracking(root, manifest, [reviews], Path(folder) / "holdout.json",
+                                  Settings(), split, 1.4, "evaluation")
 
 
 def write_review(path: Path, rows: list[dict]) -> None:

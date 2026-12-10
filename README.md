@@ -6,7 +6,7 @@ Công cụ rà soát độ nhất quán giữa hộp 2D và cuboid 3D đã ghép
 
 **Bàn giao hiện tại:** Task QC 2D và duyệt mù trong job 3D đã nghiệm thu trên stack thử. Lô LiDAR A/B/C có 50 frame, 330 ca duyệt, 110 cặp có điểm và 3 cảnh báo vận hành. Đã duyệt 64 bbox chưa ghép; verdict cho 110 cặp có điểm còn thiếu nên precision/recall vẫn N/A. Xem [HANDOFF](HANDOFF.md#tiếp-tục-ở-session-mới) để mở demo, tìm đúng hồ sơ hoặc nạp CSV kết luận.
 
-**Giai đoạn 2:** đã chạy [lệnh `track`](#giai-đoạn-2--kitti-tracking) trên sequence thật `0000` và chuẩn bị gói duyệt mù sáu đoạn từ `0000` và `0001`. [Lệnh `track-evaluate`](#đánh-giá-kết-luận-theo-đoạn) đã sẵn sàng nhận CSV; chưa có kết luận độc lập nên chưa công bố độ chính xác.
+**Giai đoạn 2:** [pilot Tracking](docs/tracking-pilot.md) đã nhận đủ 6/6 verdict `khớp`; chưa có lỗi thật đã xác nhận, precision/recall N/A. Đã chạy riêng phép thử lỗi dịch trên bốn đoạn đủ điều kiện và chuẩn bị lô 12 đoạn để hiệu chỉnh và đánh giá trên các sequence mới.
 
 ## Phạm vi checker hiện tại
 
@@ -252,15 +252,16 @@ Người duyệt mở `index.html`, xem cả đoạn, ghi **Khớp**, **Lệch r
 ```powershell
 python -m kitti_checker track-evaluate `
   --manifest outputs/tracking-blind-pilot-0000-0001/manifest.json `
-  --review 'C:/path/to/tracking-review.csv' --budget 0.10 `
-  --out outputs/tracking-eval-pilot/reviewed.json
+  --review outputs/tracking-review-8d1cc3f5ebbb.csv --budget 0.10 `
+  --out outputs/tracking-eval-pilot/rechecked.json
 ```
 
 Lệnh kiểm tra mã ca, khoảng frame và hash nhãn/calibration. Có thể lặp `--review` để ghép nhiều CSV; nếu verdict hoặc khoảng lệch trái nhau, dùng bản đã phân xử. Có thể chạy với mẫu trống để kiểm tra dữ liệu và biết ca nào còn chờ; kết quả so sánh của nhóm đó sẽ là `null`.
 
 - **Cùng ngân sách:** mỗi cách mở `ceil(budget × số đoạn)` trên cùng mẫu. Baseline ưu tiên IoU thấp nhất trong đoạn; cách theo thời gian ưu tiên tín hiệu vượt ngưỡng mạnh nhất. Tie-break theo mã ca. Đoạn `chưa đủ căn cứ` vẫn tốn lượt nếu được chọn, nhưng không được tính là báo nhầm hoặc bỏ sót. Báo riêng các sự kiện đã xác nhận nằm trong những đoạn được mở và các đoạn chỉ một cách chọn.
 - **Định vị sự kiện:** baseline gộp các frame liên tiếp dưới `--iou-threshold` (mặc định `0,85`); cách theo thời gian dùng cảnh báo đo trong cửa sổ duyệt. Nối các khoảng liền nhau của cùng track, rồi so khớp một-một với khoảng người duyệt tại IoU theo thời gian ≥ `0,50`. Báo riêng khoảng khớp, báo nhầm và bỏ sót. Đây không phải accuracy của mô hình hoặc thước đo chuyển động 3D.
-- **Lỗi tạo:** với manifest mới, chốt trước `--split` dạng `{"calibration":["0002"],"evaluation":["0003"]}`; các sequence phải khớp manifest và không được trùng giữa hai nhóm. Thêm `--shift-x 1` để thử dịch tâm cuboid theo trục X camera trên một frame hoặc trong một đoạn liên tiếp. Chỉ tạo lỗi từ các đoạn đã được xác nhận `khớp` và có đủ frame nhìn rõ, giữ đối chứng và biến thể trong cùng sequence. Báo cáo lỗi tạo tách riêng. Lệnh **không tự hiệu chỉnh** ngưỡng và không dùng sáu đoạn pilot làm tập giữ riêng.
+- **Lỗi tạo:** thêm `--shift-x 1` để dịch tâm cuboid theo trục X camera tại một frame hoặc qua một đoạn. Chỉ tạo lỗi từ các đoạn đã được xác nhận `khớp` và có đủ frame nhìn rõ; giữ đối chứng và biến thể trong cùng sequence. Không có `--split` thì kết quả vẫn mang nhãn `pilot`, báo riêng với nhãn thật.
+- **Đánh giá giữ riêng:** dùng [split v1](examples/tracking/sequence-split-v1.json) cho manifest mới. `--partition calibration` chỉ chấm các sequence hiệu chỉnh; chốt ngưỡng và ngân sách trước khi chạy `--partition evaluation`. Lệnh **không tự hiệu chỉnh** ngưỡng và không dùng sáu đoạn pilot làm tập giữ riêng. Xem [biên bản pilot và lệnh cho lô v1](docs/tracking-pilot.md).
 
 ## Hiện vật prototype CVAT
 

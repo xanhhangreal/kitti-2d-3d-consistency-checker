@@ -341,15 +341,24 @@ def controlled_trials(case: str, clip: Clip, evidence: SequenceEvidence, rows: l
 
 
 def evaluate_tracking(root: Path, manifest: Path, reviews: list[Path], output: Path, settings: Settings,
-                      split: Path | None, shift_x: float | None) -> dict:
+                      split: Path | None, shift_x: float | None, partition: str | None = None) -> dict:
     settings.validate()
-    if shift_x is not None and (split is None or not isfinite(shift_x) or shift_x == 0):
-        raise ValueError("Controlled shifts need a sequence --split and a finite nonzero --shift-x")
+    if shift_x is not None and (not isfinite(shift_x) or shift_x == 0):
+        raise ValueError("Controlled shifts require a finite nonzero --shift-x")
+    if partition is not None and split is None:
+        raise ValueError("Selecting a partition requires a sequence --split")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Evaluation output already exists: {output}")
     clips, sources = load_manifest(manifest)
     verdicts = load_verdicts(reviews, clips)
     partitions = read_partitions(split, set(sources))
+    if partition is not None:
+        if partition not in partitions:
+            raise ValueError(f"Unknown evaluation partition: {partition}")
+        sequences = set(partitions[partition])
+        partitions = {partition: partitions[partition]}
+        clips = {case: clip for case, clip in clips.items() if clip.sequence in sequences}
+        verdicts = {case: verdict for case, verdict in verdicts.items() if case in clips}
     evidence = measure_inputs(root, clips, sources)
     for case, verdict in verdicts.items():
         clip = clips[case]
@@ -359,7 +368,9 @@ def evaluate_tracking(root: Path, manifest: Path, reviews: list[Path], output: P
             raise ValueError(f"{case}: confirmed mismatch range includes missing images or labels")
 
     result = {"scope": "fixed operating settings; independent review and controlled shifts are separate",
-              "manifest_sha256": sha256(manifest.read_bytes()).hexdigest(), "settings": asdict(settings),
+              "manifest_sha256": sha256(manifest.read_bytes()).hexdigest(),
+              "split_sha256": sha256(split.read_bytes()).hexdigest() if split is not None else None,
+              "settings": asdict(settings),
               "partitions": {}}
     for name, sequences in partitions.items():
         cases = {case: clip for case, clip in clips.items() if clip.sequence in sequences}
