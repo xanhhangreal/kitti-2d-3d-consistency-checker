@@ -1,9 +1,24 @@
 """Exact-vertex Velodyne projection; camera label_2 stays on project_car."""
 import numpy as np
+from dataclasses import dataclass
 
 from .labels import calibration_matrix, parse_p2
 from .projection import ProjectionError, project_points, envelope
 from .scoring import Measurement, clip_box, box_metrics, _valid_box
+from .cuboid_geometry import validate_cuboid
+
+
+@dataclass(frozen=True)
+class VertexMeasurement(Measurement):
+    geometry_valid: bool = False
+
+    @property
+    def projection_valid(self):
+        return self.corners is not None
+
+    @property
+    def consistency_score(self):
+        return self.iou
 
 
 def calibration(text):
@@ -31,20 +46,30 @@ def project_velodyne(points, text):
 
 
 def measure_vertices(vertices, bbox, width, height, text):
+    geometry_valid = False
     try:
-        xyz = np.asarray(vertices, dtype=float)
-        if xyz.shape != (8, 3) or not np.isfinite(xyz).all():
-            raise ProjectionError('invalid_cuboid_vertices')
-        if np.linalg.matrix_rank(xyz - xyz.mean(axis=0)) < 3:
-            raise ProjectionError('degenerate_cuboid')
+        try:
+            xyz = validate_cuboid(vertices)
+        except ValueError as exc:
+            # Preserve all applicable diagnostics without ever projecting invalid
+            # geometry. Some legacy depth fixtures also deform one corner.
+            reason = str(exc)
+            try:
+                camera = to_camera(vertices,text)
+                if (camera[:,2] <= .01).any():
+                    reason += ';corner_depth_le_0.01_m'
+            except (ValueError, TypeError, IndexError):
+                pass
+            return VertexMeasurement(geometry_reason=reason)
+        geometry_valid = True
         uv = project_velodyne(xyz, text)
         box = envelope(uv)
         gt, clipped = clip_box(bbox, width, height), clip_box(box, width, height)
         if not _valid_box(bbox) or not _valid_box(gt):
-            return Measurement(uv, box, geometry_reason='invalid_or_empty_bbox_2d')
+            return VertexMeasurement(uv, box, geometry_reason='invalid_or_empty_bbox_2d', geometry_valid=True)
         if not _valid_box(clipped):
-            return Measurement(uv, box, geometry_reason='empty_projected_bbox')
+            return VertexMeasurement(uv, box, geometry_reason='empty_projected_bbox', geometry_valid=True)
         iou, edges = box_metrics(gt, clipped)
-        return Measurement(uv, box, iou, edges)
+        return VertexMeasurement(uv, box, iou, edges, geometry_valid=True)
     except (ValueError, np.linalg.LinAlgError) as exc:
-        return Measurement(geometry_reason=str(exc))
+        return VertexMeasurement(geometry_reason=str(exc), geometry_valid=geometry_valid)

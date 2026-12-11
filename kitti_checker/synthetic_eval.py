@@ -77,11 +77,11 @@ def groups(rows, field, threshold):
 def run(folder, output):
     if output.exists():
         raise ValueError('Choose a new output directory; existing evidence is never overwritten')
-    manifest, samples, digest = load_dataset(folder)
-    frames, cars, hashes = {}, {}, {}
+    from .verified_dataset import load_verified_dataset
+    manifest, samples, digest, frames, verified_hashes = load_verified_dataset(folder)
+    cars, hashes = {}, {}
     for fid in sorted({s['source']['frame_id'] for s in samples}):
-        f = load_frame(Path(manifest['dataset_root']), fid)
-        frames[fid] = f
+        f = frames[fid]
         cars[fid] = {c.object_id:c for c in parse_cars(f.labels)}
         hashes[fid] = dict(calibration=hashlib.sha256(f.calibration.encode()).hexdigest(),
                            labels=hashlib.sha256(f.labels.encode()).hexdigest())
@@ -111,6 +111,7 @@ def run(folder, output):
                    iou=result.iou,consistency_score=result.iou,mean_edge_error_px=result.mean_edge_error_px,
                    edge_errors=result.edge_errors,center_distance_px=center,eligible=status!='REVIEW',
                    projection_valid=result.corners is not None,
+                   geometry_valid=result.geometry_valid,
                    geometry_reason=result.geometry_reason,occluded=car.occluded,truncated=car.truncated,
                    quality=sample['quality']['group'],object_key=f'{fid}/K{oid}',
                    size_bin='small' if (car.bbox_2d[2]-car.bbox_2d[0])*(car.bbox_2d[3]-car.bbox_2d[1])<2500 else 'large',

@@ -2,11 +2,21 @@
 import hashlib
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import numpy as np
+from .corruption_contract import validate_operations, replay_operations
 
 SCHEMA = 'm44.synthetic.kitti.v1'
+
+
+def validate_source_path(value, field, modality, frame, extension):
+    member=f'training/{modality}/{frame}.{extension}'
+    allowed=(member,f'data_object_{modality}.zip!/{member}')
+    if (not isinstance(value,str) or '\\' in value or PurePosixPath(value).is_absolute()
+            or PureWindowsPath(value).drive or '..' in value.split('/') or value not in allowed):
+        raise ValueError(f'source.{field}: expected relative {member} or its modality ZIP member')
+    return value
 
 
 def load_dataset(folder):
@@ -15,6 +25,8 @@ def load_dataset(folder):
     raw = (folder / 'samples.jsonl').read_bytes()
     if manifest['schema_version'] != SCHEMA:
         raise ValueError('Unsupported manifest schema')
+    if type(manifest.get('seed')) is not int:
+        raise ValueError('manifest.seed: expected integer')
     if set(manifest['frames']) != set(manifest['splits']) or len(set(manifest['frames'])) != len(manifest['frames']):
         raise ValueError('Invalid manifest frames')
     rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
@@ -47,12 +59,12 @@ def load_dataset(folder):
             raise ValueError('Invalid quality')
         for key, modality, extension in [('image_path','image_2','png'), ('lidar_path','velodyne','bin'),
                                          ('calibration_path','calib','txt'), ('label_path','label_2','txt')]:
-            value = source[key].replace('\\', '/')
-            if not value.endswith(f'training/{modality}/{frame}.{extension}') or '..' in value.split('/'):
-                raise ValueError('Source path/frame mismatch')
+            validate_source_path(source[key],key,modality,frame,extension)
         if row['is_corrupted']:
-            if not row['corruption'] or not row['corruption']['operations'] or row['corruption']['seed'] != manifest['seed']:
-                raise ValueError('Missing corruption provenance')
+            ops=validate_operations(row['corruption'],manifest['seed'])
+            expected=replay_operations(row['clean_cuboid']['vertices_xyz'],ops)
+            if not np.allclose(expected,row['corrupted_cuboid']['vertices_xyz'],rtol=0,atol=1e-8):
+                raise ValueError(f"{row['sample_id']}: corruption geometry differs from ordered operations")
         elif row['corruption'] is not None or row['clean_cuboid'] != row['corrupted_cuboid']:
             raise ValueError('Clean ground truth changed')
         key = (frame, obj)
