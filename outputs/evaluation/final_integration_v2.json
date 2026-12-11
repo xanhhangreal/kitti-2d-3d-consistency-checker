@@ -1,0 +1,26 @@
+{
+  "decision": "CONDITIONAL DEMO/PILOT MERGE PROPOSED; NOT EXECUTED",
+  "software_integration_ready": true,
+  "demo_pilot_ready_with_limitations": true,
+  "production_research_evaluation_complete": false,
+  "main_merge": false,
+  "remote_push": false,
+  "git": {
+    "main": "e219a1df163d33e5bd4393900d81c15edc9a8196",
+    "remote_main": "e219a1df163d33e5bd4393900d81c15edc9a8196",
+    "ai1": "a593095fc8ff7f4b80a22fb14b6be7fd9fc85e3b",
+    "ai2_handoff": "79fe4600b5a8f2938f72a987562e7bdb430af019",
+    "ai2_implementation": "fe221b1e2ba209aab7e4c4375413c4f7f722b06d",
+    "integration_merge": "158827e5157c8a26cc891c9c2d81629a2dbce0af",
+    "merge_base": "a593095fc8ff7f4b80a22fb14b6be7fd9fc85e3b"
+  },
+  "tests": {"collected": 118, "passed": 118, "failed": 0, "skipped": 0, "duplicates": 0, "external_contract_passed": 20, "external_contract_total": 20},
+  "dataset": {"frames": 40, "nonempty_frames": 36, "objects": 136, "clean": 136, "corrupted": 8976, "total": 9112, "replayed": 9112, "source_members_hashed": 160, "handoff_files_hashed": 9114, "duplicate_ids": 0, "frame_split_leakage": 0, "projection_invalid": 2, "sample_sha256": "b399f9d78ea4d1267065a70c1accc9f41188b5b391a7c5a56dbf47c12a932539", "max_roundtrip_m": 2.1316282072803006e-14, "max_projection_difference_px": 7.275957614183426e-12, "max_corruption_replay_difference_m": 2.1316282072803006e-14},
+  "held_out": {"clean": 29, "corrupted": 1914, "review": 938, "baseline_085": {"tp": 485, "fp": 0, "fn": 1429, "tn": 29}, "pilot_099": {"tp": 990, "fp": 15, "fn": 924, "tn": 14}},
+  "cvat": {"version": "2.74.1", "base": "51c9bb3f2936871424f0f24bafeafe4a983afdc5", "isolated_project": "m44-ai2-remediation-20261211", "qa_frames": 2, "qa_samples": 938, "api_reaudit": "PASS", "ui_reload_navigation_reaudit": "PASS", "exact_vertex_max_error_m": 0, "database_qc_runs": 3, "database_qc_reviews": 2, "empty_annotation_hash_unchanged": true, "nonempty_annotation_immutability": "NOT TESTED", "rollback_restore": "NOT TESTED", "concurrent_editing": "NOT TESTED"},
+  "natural_recall": null,
+  "independent_reprojection_error_px": null,
+  "deployment_threshold": null,
+  "performance": {"repetitions": 1, "warm_cold": "not controlled", "batch_seconds": 38.73841589999938, "samples_per_second": 235.21870443856082, "per_sample_mean_ms": 0.7308429433620888, "per_sample_median_ms": 0.7625499983987538, "per_sample_p95_ms": 1.1149449986987747, "exceptions": 0, "memory_bytes": null},
+  "gates": {"git_integrity": "PASS", "contract_regression": "PASS", "dataset_integrity": "PASS", "core_functionality": "PASS", "cvat_pilot": "CONDITIONAL", "scientific_integrity": "PASS", "documentation": "PASS"}
+}
