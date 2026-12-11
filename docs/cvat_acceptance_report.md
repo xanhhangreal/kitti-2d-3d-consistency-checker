@@ -21,6 +21,8 @@
 | Clone UI reload | **Not proven.** The cloned UI login succeeded but a temporary non-owner account initially received 403 on task #3. After granting clone-only superuser access, the page remained on `Connecting...`/503 during heavy local load; the Docker daemon later became unavailable. Do not count this as UI restore acceptance. |
 | Regression/dataset | 98 repository tests plus 20 contract tests passed (**118/118**) with `KITTI_OBJECT_ROOT` and `M44_CANDIDATE` set. Independent audit on `c960f71f517d762d003df3a12f1f12d72ecf9f4d` replayed 9,112/9,112 samples; 0 duplicate IDs, 0 split leakage, unchanged source/handoff and 2 retained projection-invalid samples. |
 
+After documentation/tooling commits, the same 118/118 tests and 9,112/9,112 independent audit passed again on integration commit `2c09f214303728c0287b200177cde0b7bae776c6`. Local audit output: `outputs/evaluation/acceptance-independent-audit-head-20261211/audit.json`.
+
 Machine-readable local evidence: `outputs/cvat-acceptance-nonempty-final-20261211/report.json` (SHA-256 `373A8A6CA032ACB2B75DBDE6519B0FABFE03C3656EB1F6468CB78C2437F37B17`) and `outputs/evaluation/acceptance-independent-audit-20261211/audit.json`. The earlier failed first run created task #3; the driver was corrected to query `/labels?task_id=3` and omit server-assigned shape IDs on annotation replacement. The successful run reused only that disposable task.
 
 ## Remaining gate work
@@ -28,7 +30,7 @@ Machine-readable local evidence: `outputs/cvat-acceptance-nonempty-final-2026121
 1. Complete **full browser reload on the restored Compose clone** after Docker is available and the clone is healthy. Its QC/review API reads passed; the UI remained unverified. The clone Compose config is ignored local `outputs/cvat-acceptance-clone-20261211.compose.json`; inspect it again before reuse.
 2. Repeat the stale-version test with two distinct QA users and actual overlapping edit timing if the release scope claims multi-user concurrency. Current evidence is two sessions of one account with interleaved operations.
 3. If source-annotation immutability must cover semantically correct KITTI labels rather than any non-empty CVAT annotation, import a real QA annotation and repeat the digest comparison.
-4. Re-run the 118 tests and independent audit on the exact **release commit** after any further change. Current 118/118 and 9,112/9,112 runs are on the pre-release integration commit above.
+4. Re-run the 118 tests and independent audit on the exact **release commit** after any further change. The latest 118/118 and 9,112/9,112 runs are on integration commit `2c09f21`, not merged `main`.
 
 **Release decision:** Do not merge/push `main` yet under the roadmap's full CVAT acceptance gate. A bounded demo could be proposed separately with explicit exclusions, but Research Evaluation Complete remains unavailable: natural verdicts and independent physical-point correspondences are still missing, and deployment threshold is null.
 

@@ -2,7 +2,7 @@
 
 ## Tiến độ triển khai kế hoạch hoàn thiện — 11/12/2026
 
-Xem [kế hoạch thực thi](docs/m44_completion_execution_plan.md) và [biên bản CVAT QA mới](docs/cvat_acceptance_report.md). Trên integration commit `c960f71`, 118/118 tests và audit 9.112/9.112 mẫu đạt. Task QA #3 có annotation không rỗng: QC không đổi annotation, kết quả 268 mẫu khôi phục qua UI/API, stale POST trả 409. Backup đã restore vào Compose clone riêng và API clone đọc lại QC run/review; **UI trên clone chưa xác nhận được** vì stack tải chậm rồi Docker daemon không còn kết nối. Vì thế chưa merge/push `main`.
+Xem [kế hoạch thực thi](docs/m44_completion_execution_plan.md) và [biên bản CVAT QA mới](docs/cvat_acceptance_report.md). Trên integration commit `2c09f21`, 118/118 tests và audit 9.112/9.112 mẫu đạt. Task QA #3 có annotation không rỗng: QC không đổi annotation, kết quả 268 mẫu khôi phục qua UI/API, stale POST trả 409. Backup đã restore vào Compose clone riêng và API clone đọc lại QC run/review; **UI trên clone chưa xác nhận được** vì stack tải chậm rồi Docker daemon không còn kết nối. Vì thế chưa merge/push `main`.
 
 [Gói duyệt mù 110 cặp](docs/natural_mismatch_review_protocol.md), [gói media reprojection 8 frame](docs/reprojection_annotation_guideline.md#score-free-media-handoff--11122026) và [phân tích threshold validation](docs/threshold_selection_protocol.md) đã chuẩn bị. Chưa có hai reviewer/annotator độc lập và fresh holdout; Natural Mismatch và Independent Reprojection Error vẫn N/A, `deployment_threshold = null`. Dữ liệu/gói/backup ở `outputs/` cục bộ, không theo Git. Các mục bên dưới là hồ sơ lịch sử, không thay thế cập nhật này.
 

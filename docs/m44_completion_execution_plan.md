@@ -133,7 +133,7 @@ Lịch trên là **ước lượng**, không phải cam kết: nút thắt chín
 
 | Work package | Trạng thái được chứng minh | Phần còn lại |
 |---|---|---|
-| WP0 | Baseline Git/remote/worktree đã ghi; 118/118 tests và 9.112/9.112 audit PASS trên integration commit `c960f71` | Chạy lại trên release commit sau mọi thay đổi |
+| WP0 | Baseline Git/remote/worktree đã ghi; 118/118 tests và 9.112/9.112 audit PASS trên integration commit `2c09f21` | Chạy lại trên release commit sau mọi thay đổi |
 | WP1 | Task QA #3 có source annotation không rỗng; digest bất biến qua QC; stale/duplicate/API/UI gốc PASS; backup restore và API clone đọc lại QC/review PASS | Full UI reload trên clone chưa xác nhận; kiểm thử hai **tài khoản** đồng thời nếu tuyên bố multi-user concurrency |
 | WP2 | Chưa bắt đầu | Chờ WP1 hoàn tất và quyết định scope release; chưa merge/push `main` |
 | WP3 | Gói mù 110 cặp/48 frame và hai mẫu biểu reviewer đã tạo | Hai reviewer thật, adjudication, natural metrics |
