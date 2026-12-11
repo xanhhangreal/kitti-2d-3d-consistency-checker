@@ -1,0 +1,9 @@
+metric,baseline,pilot,status,baseline_numerator,baseline_denominator,pilot_numerator,pilot_denominator,formula,cohort
+synthetic_mismatch_recall,0.25339602925809823,0.5172413793103449,Measured,485,1914,990,1914,TP/(TP+FN),same held-out test: 1914 corrupted + 29 clean; baseline=.85 pilot=.99
+precision,1.0,0.9850746268656716,Measured,485,485,990,1005,TP/(TP+FP),same held-out test: 1914 corrupted + 29 clean; baseline=.85 pilot=.99
+f1,0.4043351396415173,0.6783144912641316,Measured,970,2399,1980,2919,2TP/(2TP+FP+FN),same held-out test: 1914 corrupted + 29 clean; baseline=.85 pilot=.99
+fpr,0.0,0.5172413793103449,Measured,0,29,15,29,FP/(FP+TN),same held-out test: 1914 corrupted + 29 clean; baseline=.85 pilot=.99
+natural_mismatch_recall,N/A,N/A,N/A,0,0,0,0,TP/(TP+FN),"110 pending, zero confirmed paired verdicts"
+independent_reprojection_mean_px,N/A,N/A,N/A,0,0,0,0,mean Euclidean residual of independent correspondences,zero accepted correspondences
+independent_reprojection_median_px,N/A,N/A,N/A,0,0,0,0,median Euclidean residual of independent correspondences,zero accepted correspondences
+independent_reprojection_p95_px,N/A,N/A,N/A,0,0,0,0,p95 Euclidean residual of independent correspondences,zero accepted correspondences

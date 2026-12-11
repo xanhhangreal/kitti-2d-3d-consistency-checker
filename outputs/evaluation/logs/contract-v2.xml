@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="7" skipped="0" tests="20" time="0.224" timestamp="2026-12-11T10:52:10.469688+07:00" hostname="DESKTOP-MOKKJ5O"><testcase classname="validation.test_candidate_contract" name="test_malformed_cuboid_is_review_not_scored[one_corner]" time="0.002"><failure message="AssertionError: one_corner: malformed vertices received IoU=0.11337868480725631&#10;assert 0.11337868480725631 is None&#10; +  where 0.11337868480725631 = Measurement(corners=array([[60.97560976, 55.48780488],\n       [64.28571429, 57.14285714],\n       [35.71428571, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou">change = 'one_corner'
+
+    @pytest.mark.parametrize('change', ['one_corner', 'wrong_order', 'duplicate_corner'])
+    def test_malformed_cuboid_is_review_not_scored(change):
+        points = vertices()
+        if change == 'one_corner':
+            points[0] += [0.4, 0.2, 0.1]
+        elif change == 'wrong_order':
+            points[[1, 2]] = points[[2, 1]]
+        else:
+            points[1] = points[0]
+        result = measure_vertices(points, CAR.bbox_2d, 100, 100, CAL)
+&gt;       assert result.iou is None, f'{change}: malformed vertices received IoU={result.iou}'
+E       AssertionError: one_corner: malformed vertices received IoU=0.11337868480725631
+E       assert 0.11337868480725631 is None
+E        +  where 0.11337868480725631 = Measurement(corners=array([[60.97560976, 55.48780488],\n       [64.28571429, 57.14285714],\n       [35.71428571, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou
+
+validation\test_candidate_contract.py:41: AssertionError</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_malformed_cuboid_is_review_not_scored[wrong_order]" time="0.001"><failure message="AssertionError: wrong_order: malformed vertices received IoU=0.11337868480725631&#10;assert 0.11337868480725631 is None&#10; +  where 0.11337868480725631 = Measurement(corners=array([[62.5       , 56.25      ],\n       [35.71428571, 57.14285714],\n       [64.28571429, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou">change = 'wrong_order'
+
+    @pytest.mark.parametrize('change', ['one_corner', 'wrong_order', 'duplicate_corner'])
+    def test_malformed_cuboid_is_review_not_scored(change):
+        points = vertices()
+        if change == 'one_corner':
+            points[0] += [0.4, 0.2, 0.1]
+        elif change == 'wrong_order':
+            points[[1, 2]] = points[[2, 1]]
+        else:
+            points[1] = points[0]
+        result = measure_vertices(points, CAR.bbox_2d, 100, 100, CAL)
+&gt;       assert result.iou is None, f'{change}: malformed vertices received IoU={result.iou}'
+E       AssertionError: wrong_order: malformed vertices received IoU=0.11337868480725631
+E       assert 0.11337868480725631 is None
+E        +  where 0.11337868480725631 = Measurement(corners=array([[62.5       , 56.25      ],\n       [35.71428571, 57.14285714],\n       [64.28571429, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou
+
+validation\test_candidate_contract.py:41: AssertionError</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_malformed_cuboid_is_review_not_scored[duplicate_corner]" time="0.001"><failure message="AssertionError: duplicate_corner: malformed vertices received IoU=0.11337868480725631&#10;assert 0.11337868480725631 is None&#10; +  where 0.11337868480725631 = Measurement(corners=array([[62.5       , 56.25      ],\n       [62.5       , 56.25      ],\n       [35.71428571, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou">change = 'duplicate_corner'
+
+    @pytest.mark.parametrize('change', ['one_corner', 'wrong_order', 'duplicate_corner'])
+    def test_malformed_cuboid_is_review_not_scored(change):
+        points = vertices()
+        if change == 'one_corner':
+            points[0] += [0.4, 0.2, 0.1]
+        elif change == 'wrong_order':
+            points[[1, 2]] = points[[2, 1]]
+        else:
+            points[1] = points[0]
+        result = measure_vertices(points, CAR.bbox_2d, 100, 100, CAL)
+&gt;       assert result.iou is None, f'{change}: malformed vertices received IoU={result.iou}'
+E       AssertionError: duplicate_corner: malformed vertices received IoU=0.11337868480725631
+E       assert 0.11337868480725631 is None
+E        +  where 0.11337868480725631 = Measurement(corners=array([[62.5       , 56.25      ],\n       [62.5       , 56.25      ],\n       [35.71428571, 57.1428...5631, edge_errors=(15.714285714285715, 22.857142857142854, 15.714285714285708, 22.857142857142854), geometry_reason='').iou
+
+validation\test_candidate_contract.py:41: AssertionError</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_depth_guard_keeps_invalid[-1.0]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_depth_guard_keeps_invalid[0.0]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_depth_guard_keeps_invalid[0.005]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_depth_guard_keeps_invalid[0.01]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_missing_calibration_has_review_reason[]" time="0.000" /><testcase classname="validation.test_candidate_contract" name="test_missing_calibration_has_review_reason[calibration1]" time="0.000" /><testcase classname="validation.test_candidate_contract" name="test_missing_calibration_has_review_reason[P2: 100 0 50 0 0 100 50 0 0 0 1 0\nmissing: 0 -1 0 0 0 0 -1 0 1 0 0 0\nR0_rect: 1 0 0 0 1 0 0 0 1]" time="0.000" /><testcase classname="validation.test_candidate_contract" name="test_all_alarm_outcomes_and_rates" time="0.000" /><testcase classname="validation.test_candidate_contract" name="test_threshold_is_validation_only_and_test_labels_cannot_influence_it" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_score_and_status_share_documented_iou[equal-PASS]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_score_and_status_share_documented_iou[1.0-FLAG]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_score_and_status_share_documented_iou[None-REVIEW]" time="0.001" /><testcase classname="validation.test_candidate_contract" name="test_independent_reprojection_is_na_without_accepted_visible_points" time="0.000" /><testcase classname="validation.test_candidate_contract" name="test_schema_rejects_nonrelative_source_paths[C:/dataset/]" time="0.036"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/ad/Desktop/VinAI/kitti-2d-3d-consistency-checker.worktrees/final-validation/outputs/test-contract-v2/test_schema_rejects_nonrelativ0')
+prefix = 'C:/dataset/'
+
+    @pytest.mark.parametrize('prefix', ['C:/dataset/', '/dataset/'])
+    def test_schema_rejects_nonrelative_source_paths(tmp_path,prefix):
+        write_minimal(tmp_path,path_prefix=prefix)
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+validation\test_candidate_contract.py:130: Failed</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_schema_rejects_nonrelative_source_paths[/dataset/]" time="0.003"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/ad/Desktop/VinAI/kitti-2d-3d-consistency-checker.worktrees/final-validation/outputs/test-contract-v2/test_schema_rejects_nonrelativ1')
+prefix = '/dataset/'
+
+    @pytest.mark.parametrize('prefix', ['C:/dataset/', '/dataset/'])
+    def test_schema_rejects_nonrelative_source_paths(tmp_path,prefix):
+        write_minimal(tmp_path,path_prefix=prefix)
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+validation\test_candidate_contract.py:130: Failed</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_schema_rejects_uninterpretable_error_metadata[operations0]" time="0.003"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/ad/Desktop/VinAI/kitti-2d-3d-consistency-checker.worktrees/final-validation/outputs/test-contract-v2/test_schema_rejects_uninterpre0')
+operations = [{}]
+
+    @pytest.mark.parametrize('operations', [[{}], [dict(kind='unknown')]])
+    def test_schema_rejects_uninterpretable_error_metadata(tmp_path,operations):
+        write_minimal(tmp_path,operations=operations)
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+validation\test_candidate_contract.py:137: Failed</failure></testcase><testcase classname="validation.test_candidate_contract" name="test_schema_rejects_uninterpretable_error_metadata[operations1]" time="0.003"><failure message="Failed: DID NOT RAISE ValueError">tmp_path = WindowsPath('C:/Users/ad/Desktop/VinAI/kitti-2d-3d-consistency-checker.worktrees/final-validation/outputs/test-contract-v2/test_schema_rejects_uninterpre1')
+operations = [{'kind': 'unknown'}]
+
+    @pytest.mark.parametrize('operations', [[{}], [dict(kind='unknown')]])
+    def test_schema_rejects_uninterpretable_error_metadata(tmp_path,operations):
+        write_minimal(tmp_path,operations=operations)
+&gt;       with pytest.raises(ValueError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+validation\test_candidate_contract.py:137: Failed</failure></testcase></testsuite></testsuites>

@@ -1,5 +1,16 @@
 # KITTI 2D–3D Consistency Checker
 
+## Final integration audit — 11/12/2026: BLOCKED
+
+[Independent release report](docs/final_integration_report.md): AI 1 is merged into
+`integration/m44-final-validation`; AI 2 remains uncommitted and has seven new contract-test
+failures. The reviewed dataset passes all 9,112 replay/integrity checks, but native full-vertex
+CVAT integration and QC-result persistence are not accepted. **Do not merge main or deploy the
+validation-selected .99 threshold** (15/15 eligible clean test anchors falsely flagged).
+Natural recall and independent reprojection remain N/A. Historical results below are preserved.
+See [machine-readable results](outputs/evaluation/final_integration.json) and
+[comparison](outputs/evaluation/final_comparison.csv) for counts, formulas and gate status.
+
 ## Real-KITTI synthetic LiDAR cuboid error dataset
 
 The separate [generation and handoff guide](docs/synthetic_kitti_dataset.md) documents the 40-frame KITTI Object pilot, deterministic generator, validator, per-sample preview/replay CLI, and exact-vertex `m44.synthetic.kitti.v1` schema. This work does not modify the checker or its thresholds. Generated data stays under ignored `outputs/synthetic_kitti_v1_reviewed/`.

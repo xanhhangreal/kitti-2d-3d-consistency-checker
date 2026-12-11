@@ -1,5 +1,17 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
+## Nghiệm thu tích hợp 11/12/2026 — KHÔNG MERGE MAIN
+
+Xem [báo cáo kiểm định độc lập](docs/final_integration_report.md). Worktree `final-validation`,
+branch `integration/m44-final-validation` đã nhận AI 1 bằng merge commit `b1b14a3`; phần AI 2
+chưa commit và chưa merge. 43 test có sẵn đạt; 20 test hợp đồng mới có 13 đạt, **7 lỗi**
+(hình học cuboid, relative paths, error metadata). 9.112 mẫu và hash nguồn được kiểm tra đầy đủ.
+CVAT Task 11 hiện score/overlay đúng nhưng mất kết quả QC sau reload; chưa có native adapter
+cho dataset tám đỉnh LiDAR. Main/remote vẫn `e219a1d`, chưa push. Không triển khai ngưỡng .99:
+FPR test 15/29, eligible-only 15/15. Natural/independent reprojection giữ N/A.
+Giữ nguyên worktree/branch nguồn và các sửa đổi chưa bàn giao; sửa blocker, chốt commit AI 2,
+rồi chạy lại các gate theo báo cáo. Nội dung lịch sử bên dưới không bị sửa lại.
+
 **Bổ sung demo ảnh KITTI thật (10/12/2026):** [bộ tạo lỗi trên bản sao nhãn Object](integration/cvat_kitti_injection_demo.py) dùng ảnh/calib nguyên byte của `000008/K6`, sáu lỗi có đáp án và [hướng dẫn riêng](docs/cvat-real-kitti-injection.md). Python checker phát hiện 5/6 lỗi ở IoU 0,85; yaw +180° là ca bỏ sót. Báo cáo/ảnh/ZIP ở `outputs/cvat-kitti-real-injection-v1/` cục bộ, không theo Git. Đây là lỗi nhân tạo trên ảnh thật, không phải recall lỗi tự nhiên; dữ liệu KITTI gốc không bị sửa.
 
 **Hướng demo/bản nộp 10/12/2026:** theo yêu cầu chủ dự án, ưu tiên frontend CVAT, các ca sai tổng hợp có đáp án, visualization + consistency score và báo cáo baseline → pilot; không chờ 110 verdict LiDAR/12 đoạn Tracking để phát hành bản **demo**. [Bộ tạo fixture](integration/cvat_demo_fixture.py) sinh năm lỗi gồm X, độ sâu, yaw và bbox 2D, ZIP nạp vào CVAT và dashboard; [hướng dẫn](docs/cvat-demo.md#demo-tự-chứa-cho-bản-nộp-ca-sai-tổng-hợp) giải thích phạm vi chỉ số. Một lỗi yaw không bị IoU gắn cờ, recall tổng hợp 4/5; không đổi tên thành recall lỗi thật. Reprojection error trên nhãn thật vẫn N/A. Các mục bên dưới giữ hồ sơ trạng thái/giới hạn đánh giá độc lập trước khi đổi hướng, không còn là gate phát hành demo.
