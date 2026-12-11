@@ -1,6 +1,6 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
-## Nghiệm thu tích hợp 11/12/2026 — KHÔNG MERGE MAIN
+## Nghiệm thu tích hợp lần 1, 11/12/2026 — KHÔNG MERGE MAIN
 
 Xem [báo cáo kiểm định độc lập](docs/final_integration_report.md). Worktree `final-validation`,
 branch `integration/m44-final-validation` đã nhận AI 1 bằng merge commit `b1b14a3`; phần AI 2
@@ -10,7 +10,15 @@ CVAT Task 11 hiện score/overlay đúng nhưng mất kết quả QC sau reload;
 cho dataset tám đỉnh LiDAR. Main/remote vẫn `e219a1d`, chưa push. Không triển khai ngưỡng .99:
 FPR test 15/29, eligible-only 15/15. Natural/independent reprojection giữ N/A.
 Giữ nguyên worktree/branch nguồn và các sửa đổi chưa bàn giao; sửa blocker, chốt commit AI 2,
-rồi chạy lại các gate theo báo cáo. Nội dung lịch sử bên dưới không bị sửa lại.
+rồi chạy lại các gate theo báo cáo. Đây là trạng thái lịch sử trước remediation;
+xem [báo cáo AI 2](docs/ai2_remediation_report.md) cho handoff mới.
+
+**Evaluation 11/12/2026:** xem [báo cáo kiểm chứng mới](docs/final_report.md),
+[protocol](docs/evaluation_protocol.md) và [CVAT acceptance](docs/cvat-evaluation-acceptance.md).
+Nhánh `feature/m44-checker-evaluation` đã đọc 9.112 mẫu AI 1, tạo viewer ảnh thật và báo cáo test;
+43 test Python đạt. Ngưỡng F1 0,99 có FPR cao, không triển khai. Natural recall/reprojection độc lập
+vẫn N/A; native CVAT full-vertex integration và kiểm thử đăng nhập còn mở tại thời điểm
+báo cáo pilot ban đầu. Các mốc bên dưới là lịch sử.
 
 **Bổ sung demo ảnh KITTI thật (10/12/2026):** [bộ tạo lỗi trên bản sao nhãn Object](integration/cvat_kitti_injection_demo.py) dùng ảnh/calib nguyên byte của `000008/K6`, sáu lỗi có đáp án và [hướng dẫn riêng](docs/cvat-real-kitti-injection.md). Python checker phát hiện 5/6 lỗi ở IoU 0,85; yaw +180° là ca bỏ sót. Báo cáo/ảnh/ZIP ở `outputs/cvat-kitti-real-injection-v1/` cục bộ, không theo Git. Đây là lỗi nhân tạo trên ảnh thật, không phải recall lỗi tự nhiên; dữ liệu KITTI gốc không bị sửa.
 
@@ -200,3 +208,7 @@ Không có lỗi kiểm thử hoặc diagnostic hiện biết sau lần chạy g
 - **Yêu cầu báo cáo ngoài repo:** từng có yêu cầu cập nhật `nhat-ky-tuan/tuan-04.md` ở repository riêng `AI20K-Build-Phase-Cohort-5/A-052`, nhưng lượt thực hiện bị người dùng ngắt và **chưa ghi/push cập nhật**. Không khẳng định nhật ký nhóm đã được sửa; xử lý như nhiệm vụ riêng nếu người dùng yêu cầu tiếp.
 
 **Điểm dừng thực tế:** demo Task QC 2D và duyệt mù job 3D đã xong trên stack thử; A/B/C đã xử lý kết luận của 64 bbox chưa ghép và vẫn chờ verdict 110 cặp. Luồng Tracking đã chốt pilot và thử ba mức dịch; bước tiếp là nhận 12 verdict ở lô v1, chạy nhóm hiệu chỉnh rồi chạy nhóm giữ riêng. Không suy ra độ chính xác trên lỗi thật từ thử nghiệm lỗi tạo.
+
+## AI 2 remediation handoff ? 11 December 2026
+
+Continue from [the remediation report](docs/ai2_remediation_report.md), not the historical incomplete AI 2 report. Branch feature/m44-checker-evaluation now has its own preserved implementation and remediation commits. Re-audit all gates independently; do not merge main automatically. The isolated 18081 QA stack, new evidence, rollback and exact test scopes are documented there. No reviewer truth or independent landmarks were fabricated.

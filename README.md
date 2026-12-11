@@ -1,6 +1,6 @@
 # KITTI 2D–3D Consistency Checker
 
-## Final integration audit — 11/12/2026: BLOCKED
+## Integration audit history — 11/12/2026
 
 [Independent release report](docs/final_integration_report.md): AI 1 is merged into
 `integration/m44-final-validation`; AI 2 remains uncommitted and has seven new contract-test
@@ -10,6 +10,18 @@ validation-selected .99 threshold** (15/15 eligible clean test anchors falsely f
 Natural recall and independent reprojection remain N/A. Historical results below are preserved.
 See [machine-readable results](outputs/evaluation/final_integration.json) and
 [comparison](outputs/evaluation/final_comparison.csv) for counts, formulas and gate status.
+This paragraph records the first audit, before AI 2's committed remediation; see the
+[remediation handoff](docs/ai2_remediation_report.md) for the later state.
+
+## M44 checker evaluation pilot (11 December 2026)
+
+See the [reproduced baseline-to-pilot report](docs/final_report.md) and
+[evaluation protocol](docs/evaluation_protocol.md). The exact-vertex AI 1 adapter, all-sample
+viewer, validation-only threshold selection and independent-point evaluator are implemented.
+The F1-selected threshold has excessive clean false positives and is **not deployed**.
+Natural recall and empirical reprojection remain N/A pending independent evidence;
+The original pilot evaluation preceded the later native CVAT remediation; its open items
+are historical, not a statement of the current implementation.
 
 ## Real-KITTI synthetic LiDAR cuboid error dataset
 
@@ -290,3 +302,7 @@ Lệnh kiểm tra mã ca, khoảng frame và hash nhãn/calibration. Có thể l
 ## Hiện vật prototype CVAT
 
 - [Prototype HTML](examples/cvat/kitti-2d-3d-consistency-checker.html), [CSV đối chiếu](examples/cvat/QC_000008_theo_do_sau.csv) và [ảnh K6](examples/cvat/K6-000008-doi-chieu.png) là hiện vật đối chiếu **CVAT với KITTI** của frame `000008`, không phải kết quả hay nhãn duyệt của checker KITTI gốc.
+
+## AI 2 remediation (11 December 2026)
+
+[Verified remediation handoff](docs/ai2_remediation_report.md): seven contract failures fixed; 118 tests pass, independent 9,112-record audit passes. Native exact-vertex QC and PostgreSQL persistence tested on isolated port 18081. No main merge/push or production deployment. Natural recall and empirical reprojection stay N/A; .99 is not approved for operation.

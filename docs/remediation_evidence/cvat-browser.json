@@ -1,0 +1,33 @@
+{
+  "task_ids": [
+    1,
+    2
+  ],
+  "exact_samples": 938,
+  "exact_vertex_max_error_m": 0,
+  "invalid_retained": 1,
+  "checks": {
+    "save_read": true,
+    "duplicate_idempotence": true,
+    "frame_object_filter": true,
+    "invalid_schema_rejected": true,
+    "invalid_mapping_rejected": true,
+    "invalid_geometry_rejected": true,
+    "invalid_metadata_rejected": true,
+    "stale_version_rejected": true,
+    "calibration_hash_verified": true,
+    "image_hash_verified": true,
+    "anonymous_denied": true,
+    "camera_results_persisted": true,
+    "export_reload": true
+  },
+  "annotation_sha256_before": "f0e5014be513143b6734b2ab56352b92e85cef8a7b47489bc14498a8cd851d1a",
+  "annotation_sha256_after": "f0e5014be513143b6734b2ab56352b92e85cef8a7b47489bc14498a8cd851d1a",
+  "result_id": "3455ab831e1d32277120bc01fa4349ab35674885a1aa2f621a1b617ac060e3fe",
+  "source_annotation_version": "9c082500e4a5eafdde1e213a14e540123d953116cfa33b39c2d21804fac2ee24",
+  "browser_reload": "PASS: native exact panel restores 938 records from backend after full page reload",
+  "browser_navigation": "PASS: task 1 -> task 2 (new packet upload) -> task 1 restores task 1 result and identity",
+  "native_upload": "PASS: browser File chooser -> backend POST -> 938 exact samples on task 2",
+  "invalid_sample_ui": "007121-K2-translation-03: null score, REVIEW, corner_depth_le_0.01_m;truncated=0.99; job 1 frame 1",
+  "stale_detection": "PASS with mocked changed annotation digest; API rejects stale supplied version with 409. No real source annotation changed."
+}
