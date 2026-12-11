@@ -1,5 +1,9 @@
 # KITTI 2D–3D Consistency Checker
 
+## Final checkpoint self-review — 12 December 2026
+
+The bounded M44 Demo/Pilot integration has been merged into `main`; 118/118 tests and the 9,112-sample independent audit passed on the local merge. The [self-review](docs/final_checkpoint_review.md) distinguishes this release from Research Evaluation Complete: natural verdicts, physical-point correspondences, operating threshold approval and CVAT-scale evidence remain outstanding. The historical release-candidate paragraph below describes the pre-merge state.
+
 ## Demo/Pilot release candidate — 12 December 2026
 
 The isolated [CVAT QA acceptance gate](docs/cvat_acceptance_report.md) now passes, including restored-clone API/UI reload and a real KITTI non-empty source-annotation immutability check. The [Demo/Pilot release notes](docs/release_notes_demo_pilot.md) define the supported scope; `main` has not been merged or pushed. [Scale evidence](docs/cvat_scale_test_report.md) is offline-only and partial. Natural mismatch and independent reprojection metrics are still N/A, and the deployment threshold remains null. Do not interpret this as production or research completion.

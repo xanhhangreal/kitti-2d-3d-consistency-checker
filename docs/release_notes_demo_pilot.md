@@ -1,6 +1,6 @@
 # M44 Demo/Pilot — release candidate notes
 
-**Prepared:** 12/12/2026. **Status:** release candidate on `integration/m44-final-validation`; `main` merge and remote push are **not executed**. The owner must accept this bounded release scope before that checkpoint.
+**Prepared:** 12/12/2026. **Status:** bounded Demo/Pilot merged locally into `main` as `59be2de0d8cc2c728144f2446cdfb23afc2c2f21`, following the owner's request to self-review and complete the final checkpoint. Remote push is recorded separately after verification. This is not a Research Evaluation Complete release.
 
 ## What this release provides
 
@@ -17,6 +17,7 @@
 | Independent dataset audit | 9,112/9,112 replay PASS on `42d6290`, 0 duplicate IDs, 0 frame leakage, unchanged source/handoff, 2 retained invalid projections. Local evidence: `outputs/evaluation/release-candidate-audit-20261212/audit.json`. |
 | CVAT QA | Non-empty source annotations remain unchanged after QC; 268-sample run persists across reload; stale POST 409; duplicate idempotence. Backup restored into isolated Compose clone on port 18082; QC/review API and full UI reload succeeded there. Two distinct QA users confirmed stale-version behavior. Full details: [acceptance report](cvat_acceptance_report.md). |
 | Git | Remote `main` remained at `e219a1df163d33e5bd4393900d81c15edc9a8196` at preflight. `git merge-tree --write-tree main HEAD` found no conflicts. Integration branch has AI 1 and AI 2 ancestry. The separate `implement` and demo worktrees contain unrelated uncommitted changes and were not touched. |
+| Post-merge smoke | Local merge `59be2de` passed 118/118 tests and 9,112/9,112 independent replays; `outputs/evaluation/main-merge-audit-20261212/audit.json` records unchanged candidate/source/handoff and zero duplicate IDs or frame leakage. |
 
 ## Boundaries and non-claims
 
@@ -28,11 +29,11 @@
 - Synthetic prevalence is artificial (66 correlated corruptions per anchor); synthetic precision/F1 cannot be read as production precision. PASS does not prove absolute 3D correctness; yaw 180°, depth ambiguity, occlusion/truncation and bbox-envelope limits remain.
 - The QA CVAT stack is isolated at port 18081. The restore clone uses port 18082 and separate volumes; it was stopped after verification without deleting volumes. No production 8080 stack or historical review DB was modified.
 
-## Release procedure (only after owner scope acceptance)
+## Release procedure and completed steps
 
-1. Fetch remote; verify `main`, integration ancestry, all worktree statuses and branch protection again. Preserve unrelated uncommitted changes.
-2. Run 118 tests and independent audit on the final integration commit if it changes. Check release note and acceptance evidence hashes.
-3. Use PR if branch protection requires it; otherwise merge integration into `main` with `--no-ff`, without squash or history rewrite.
-4. Smoke-test on merged `main`, verify clean working tree and merge ancestry. Push only if remote `main` has not advanced; record merge hash and remote result. Do not auto-enable threshold 0.99.
+1. Fetched remote and verified unchanged `main`, ancestry, worktree status and conflict-free merge; preserved unrelated untracked/dirty worktree content.
+2. Re-ran 118 tests and the independent audit on final integration commit `6819a40`.
+3. Merged into local `main` with `--no-ff`, preserving AI 1/AI 2 history.
+4. Re-ran 118 tests and the independent audit on merge commit `59be2de`; both passed. The final documentation commit and remote push still require verification. Do not auto-enable threshold 0.99.
 
 **Rollback:** Keep QA DB backup/review exports and Compose volumes. For Git, revert the merge commit if necessary rather than rewriting shared history. Do not use `docker compose down -v`, restore into an active DB, or reverse migrations on data with review records.

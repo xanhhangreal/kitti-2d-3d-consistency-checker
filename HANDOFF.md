@@ -1,5 +1,9 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
+## Tự review checkpoint cuối — 12/12/2026
+
+Mốc Demo/Pilot giới hạn đã merge vào `main` bằng no-ff; 118/118 tests và audit độc lập 9.112/9.112 đạt trên merge commit. [Biên bản tự review](docs/final_checkpoint_review.md) nêu rõ vì sao **chưa** thể công bố Research Evaluation Complete: hai mẫu reviewer hiện 0/110 verdict, hai sheet điểm vật lý chưa có correspondence, threshold triển khai vẫn null và CVAT scale chưa đo đủ. Đoạn bên dưới là trạng thái trước merge.
+
 ## Cập nhật checkpoint 12/12/2026
 
 [Gate CVAT QA](docs/cvat_acceptance_report.md) đã đạt trong phạm vi Demo/Pilot: Compose clone restore qua API/UI full reload; bốn bbox `Car` KITTI thật giữ nguyên source version sau QC 268 mẫu; hai tài khoản QA xác nhận stale POST 409. [Release candidate notes](docs/release_notes_demo_pilot.md) ghi rõ giới hạn và bước merge còn chờ chủ dự án chấp nhận phạm vi. Trên integration commit `42d6290`, 118/118 tests và audit 9.112/9.112 đạt; [benchmark](docs/cvat_scale_test_report.md) mới có số đo offline một phần. Natural Mismatch và independent reprojection vẫn N/A, deployment threshold vẫn null; không tuyên bố Research Evaluation Complete. Các đoạn bên dưới là lịch sử theo thời điểm ghi.
