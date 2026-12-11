@@ -1,5 +1,11 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
+**Evaluation 11/12/2026:** xem [báo cáo kiểm chứng mới](docs/final_report.md),
+[protocol](docs/evaluation_protocol.md) và [CVAT acceptance](docs/cvat-evaluation-acceptance.md).
+Nhánh `feature/m44-checker-evaluation` đã đọc 9.112 mẫu AI 1, tạo viewer ảnh thật và báo cáo test;
+43 test Python đạt. Ngưỡng F1 0,99 có FPR cao, không triển khai. Natural recall/reprojection độc lập
+vẫn N/A; native CVAT full-vertex integration và kiểm thử đăng nhập còn mở. Các mốc bên dưới là lịch sử.
+
 **Bổ sung demo ảnh KITTI thật (10/12/2026):** [bộ tạo lỗi trên bản sao nhãn Object](integration/cvat_kitti_injection_demo.py) dùng ảnh/calib nguyên byte của `000008/K6`, sáu lỗi có đáp án và [hướng dẫn riêng](docs/cvat-real-kitti-injection.md). Python checker phát hiện 5/6 lỗi ở IoU 0,85; yaw +180° là ca bỏ sót. Báo cáo/ảnh/ZIP ở `outputs/cvat-kitti-real-injection-v1/` cục bộ, không theo Git. Đây là lỗi nhân tạo trên ảnh thật, không phải recall lỗi tự nhiên; dữ liệu KITTI gốc không bị sửa.
 
 **Hướng demo/bản nộp 10/12/2026:** theo yêu cầu chủ dự án, ưu tiên frontend CVAT, các ca sai tổng hợp có đáp án, visualization + consistency score và báo cáo baseline → pilot; không chờ 110 verdict LiDAR/12 đoạn Tracking để phát hành bản **demo**. [Bộ tạo fixture](integration/cvat_demo_fixture.py) sinh năm lỗi gồm X, độ sâu, yaw và bbox 2D, ZIP nạp vào CVAT và dashboard; [hướng dẫn](docs/cvat-demo.md#demo-tự-chứa-cho-bản-nộp-ca-sai-tổng-hợp) giải thích phạm vi chỉ số. Một lỗi yaw không bị IoU gắn cờ, recall tổng hợp 4/5; không đổi tên thành recall lỗi thật. Reprojection error trên nhãn thật vẫn N/A. Các mục bên dưới giữ hồ sơ trạng thái/giới hạn đánh giá độc lập trước khi đổi hướng, không còn là gate phát hành demo.

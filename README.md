@@ -1,5 +1,14 @@
 # KITTI 2D–3D Consistency Checker
 
+## M44 checker evaluation pilot (11 December 2026)
+
+See the [reproduced baseline-to-pilot report](docs/final_report.md) and
+[evaluation protocol](docs/evaluation_protocol.md). The exact-vertex AI 1 adapter, all-sample
+viewer, validation-only threshold selection and independent-point evaluator are implemented.
+The F1-selected threshold has excessive clean false positives and is **not deployed**.
+Natural recall and empirical reprojection remain N/A pending independent evidence;
+authenticated native CVAT acceptance and full-vertex dataset integration remain open.
+
 ## Real-KITTI synthetic LiDAR cuboid error dataset
 
 The separate [generation and handoff guide](docs/synthetic_kitti_dataset.md) documents the 40-frame KITTI Object pilot, deterministic generator, validator, per-sample preview/replay CLI, and exact-vertex `m44.synthetic.kitti.v1` schema. This work does not modify the checker or its thresholds. Generated data stays under ignored `outputs/synthetic_kitti_v1_reviewed/`.
