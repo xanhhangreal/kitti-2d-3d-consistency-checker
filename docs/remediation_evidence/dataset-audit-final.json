@@ -1,0 +1,249 @@
+{
+  "candidate": "C:\\Users\\ad\\Desktop\\VinAI\\kitti-2d-3d-consistency-checker.worktrees\\checker-evaluation",
+  "candidate_head": "1261e66c9222d51a6b64799c8034051ee8876d14",
+  "sample_sha256": "b399f9d78ea4d1267065a70c1accc9f41188b5b391a7c5a56dbf47c12a932539",
+  "selected_frames": 40,
+  "frames_with_objects": 36,
+  "samples": 9112,
+  "clean": 136,
+  "corrupted": 8976,
+  "errors": {
+    "translation": 3264,
+    "dimension": 2584,
+    "rotation": 1632,
+    "vertical": 816,
+    "compound": 680
+  },
+  "source_files_hashed": 160,
+  "handoff_files_hashed": 9114,
+  "source_unchanged": true,
+  "handoff_unchanged": true,
+  "candidate_unchanged": true,
+  "replayed": 9112,
+  "duplicate_ids": 0,
+  "frame_leakage": 0,
+  "invalid_projection": 2,
+  "max_roundtrip_m": 2.1316282072803006e-14,
+  "max_edge_length_delta_m": 2.0824065583013862e-07,
+  "max_projection_difference_px": 7.275957614183426e-12,
+  "max_operation_difference_m": 2.1316282072803006e-14,
+  "exported_image_pixels_unchanged": true,
+  "independent_confusion_recount_passed": true,
+  "benchmark": {
+    "batch_seconds": 26.5909791999984,
+    "batch_samples_per_second": 342.67260078938904,
+    "per_sample_measurement_mean_ms": 0.3467778752989214,
+    "per_sample_measurement_median_ms": 0.3214999996998813,
+    "per_sample_measurement_p95_ms": 0.4748900018967104,
+    "frame_audit_timings": [
+      {
+        "frame": "005238",
+        "samples": 268,
+        "audit_ms": 250.42360000225017
+      },
+      {
+        "frame": "000912",
+        "samples": 402,
+        "audit_ms": 214.63659999790252
+      },
+      {
+        "frame": "000204",
+        "samples": 134,
+        "audit_ms": 67.92080000013812
+      },
+      {
+        "frame": "006074",
+        "samples": 268,
+        "audit_ms": 136.87889999710023
+      },
+      {
+        "frame": "002253",
+        "samples": 201,
+        "audit_ms": 100.4653000018152
+      },
+      {
+        "frame": "002006",
+        "samples": 268,
+        "audit_ms": 137.38530000046012
+      },
+      {
+        "frame": "001828",
+        "samples": 201,
+        "audit_ms": 120.54780000107712
+      },
+      {
+        "frame": "001143",
+        "samples": 268,
+        "audit_ms": 143.68409999951837
+      },
+      {
+        "frame": "006033",
+        "samples": 335,
+        "audit_ms": 194.29369999852497
+      },
+      {
+        "frame": "000839",
+        "samples": 67,
+        "audit_ms": 35.15699999843491
+      },
+      {
+        "frame": "005543",
+        "samples": 134,
+        "audit_ms": 66.72059999982594
+      },
+      {
+        "frame": "006067",
+        "samples": 335,
+        "audit_ms": 180.43040000338806
+      },
+      {
+        "frame": "007308",
+        "samples": 0,
+        "audit_ms": 0.0010999974620062858
+      },
+      {
+        "frame": "004467",
+        "samples": 335,
+        "audit_ms": 181.03310000151396
+      },
+      {
+        "frame": "000712",
+        "samples": 402,
+        "audit_ms": 258.38780000049155
+      },
+      {
+        "frame": "004837",
+        "samples": 536,
+        "audit_ms": 277.20419999968726
+      },
+      {
+        "frame": "003456",
+        "samples": 134,
+        "audit_ms": 72.58440000077826
+      },
+      {
+        "frame": "000260",
+        "samples": 134,
+        "audit_ms": 70.36890000017593
+      },
+      {
+        "frame": "000244",
+        "samples": 670,
+        "audit_ms": 379.3446000017866
+      },
+      {
+        "frame": "000767",
+        "samples": 67,
+        "audit_ms": 34.817899999325164
+      },
+      {
+        "frame": "001791",
+        "samples": 67,
+        "audit_ms": 34.5504000033543
+      },
+      {
+        "frame": "001905",
+        "samples": 134,
+        "audit_ms": 76.78630000009434
+      },
+      {
+        "frame": "004139",
+        "samples": 335,
+        "audit_ms": 184.44559999988996
+      },
+      {
+        "frame": "004931",
+        "samples": 0,
+        "audit_ms": 0.000700001692166552
+      },
+      {
+        "frame": "000217",
+        "samples": 335,
+        "audit_ms": 175.52449999857345
+      },
+      {
+        "frame": "004597",
+        "samples": 0,
+        "audit_ms": 0.0006000009307172149
+      },
+      {
+        "frame": "001628",
+        "samples": 67,
+        "audit_ms": 33.64110000256915
+      },
+      {
+        "frame": "005865",
+        "samples": 268,
+        "audit_ms": 136.41199999983655
+      },
+      {
+        "frame": "005323",
+        "samples": 67,
+        "audit_ms": 33.70580000046175
+      },
+      {
+        "frame": "005745",
+        "samples": 67,
+        "audit_ms": 34.9778999989212
+      },
+      {
+        "frame": "004464",
+        "samples": 134,
+        "audit_ms": 69.25319999936619
+      },
+      {
+        "frame": "003436",
+        "samples": 536,
+        "audit_ms": 290.53819999899133
+      },
+      {
+        "frame": "001805",
+        "samples": 134,
+        "audit_ms": 80.52060000045458
+      },
+      {
+        "frame": "003679",
+        "samples": 134,
+        "audit_ms": 68.19019999966258
+      },
+      {
+        "frame": "004827",
+        "samples": 0,
+        "audit_ms": 0.0005000001692678779
+      },
+      {
+        "frame": "002278",
+        "samples": 67,
+        "audit_ms": 35.1187000014761
+      },
+      {
+        "frame": "006630",
+        "samples": 402,
+        "audit_ms": 208.62599999964004
+      },
+      {
+        "frame": "007121",
+        "samples": 670,
+        "audit_ms": 357.73930000141263
+      },
+      {
+        "frame": "000053",
+        "samples": 402,
+        "audit_ms": 338.4721000002173
+      },
+      {
+        "frame": "006216",
+        "samples": 134,
+        "audit_ms": 73.20410000102129
+      }
+    ],
+    "memory_bytes": null,
+    "exceptions": 0,
+    "scope": "Single warm run; batch includes loading, scoring, reports and viewer, excludes independent audit and hashing. Frame times include geometry assertions, not pure checker latency."
+  },
+  "runtime": {
+    "python": "3.15.2 (tags/v3.15.2:5e58eaa, Oct 25 2026, 17:27:03) [MSC v.1951 64 bit (AMD64)]",
+    "numpy": "2.5.5",
+    "opencv": "5.1.0"
+  }
+}

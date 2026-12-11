@@ -31,3 +31,7 @@ rejection reasons and visible fraction of submitted points. Invalid calibration/
 Duplicate frame/point IDs or missing independent provenance fail validation.
 No valid correspondence means null/N/A, never zero. Numerical transform round-trip is a separate
 implementation check, not empirical reprojection accuracy. Current empirical result remains N/A.
+
+## Remediation protocol clarification
+
+`review_status` is required for new annotations: pending/accepted/rejected. Legacy `adjudication_status` remains supported; if both are supplied they must agree. Record raw LiDAR point index, calibration/source hashes and independent annotation session provenance alongside the required fields. Select actual uniquely recognizable physical points, not projected corners; preserve both reviewers and adjudication. Visibility values are visible/occluded/out_of_frame/uncertain. Output includes counts per visibility and rejection reasons. No accepted real correspondences exist yet; mean/median/P95 remain N/A.

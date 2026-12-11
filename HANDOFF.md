@@ -194,3 +194,7 @@ Không có lỗi kiểm thử hoặc diagnostic hiện biết sau lần chạy g
 - **Yêu cầu báo cáo ngoài repo:** từng có yêu cầu cập nhật `nhat-ky-tuan/tuan-04.md` ở repository riêng `AI20K-Build-Phase-Cohort-5/A-052`, nhưng lượt thực hiện bị người dùng ngắt và **chưa ghi/push cập nhật**. Không khẳng định nhật ký nhóm đã được sửa; xử lý như nhiệm vụ riêng nếu người dùng yêu cầu tiếp.
 
 **Điểm dừng thực tế:** demo Task QC 2D và duyệt mù job 3D đã xong trên stack thử; A/B/C đã xử lý kết luận của 64 bbox chưa ghép và vẫn chờ verdict 110 cặp. Luồng Tracking đã chốt pilot và thử ba mức dịch; bước tiếp là nhận 12 verdict ở lô v1, chạy nhóm hiệu chỉnh rồi chạy nhóm giữ riêng. Không suy ra độ chính xác trên lỗi thật từ thử nghiệm lỗi tạo.
+
+## AI 2 remediation handoff ? 11 December 2026
+
+Continue from [the remediation report](docs/ai2_remediation_report.md), not the historical incomplete AI 2 report. Branch feature/m44-checker-evaluation now has its own preserved implementation and remediation commits. Re-audit all gates independently; do not merge main automatically. The isolated 18081 QA stack, new evidence, rollback and exact test scopes are documented there. No reviewer truth or independent landmarks were fabricated.

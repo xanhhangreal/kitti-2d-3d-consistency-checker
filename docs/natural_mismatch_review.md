@@ -23,3 +23,9 @@ Identity mismatch, duplicate cases and conflicting verdicts fail validation. Inc
 do not publish final metrics. Uncertain cases stay out of the confusion matrix. F1 and FPR are
 now exported alongside existing precision/recall. Reviewer agreement is N/A until multiple
 independent complete reviews exist; retain their individual exports for a future agreement analysis.
+
+## Executable two-reviewer workflow
+
+The previously documented ZIP was not present. A new package is generated from the existing 110 paired CSV identities, frozen A/B/C native packets, corrected C job19 source annotation archive, original camera images and genuine Velodyne scans. Run `python -m integration.natural_review prepare --original-outputs <original outputs> --dataset <KITTI object> --out <new folder>`. The generated HTML has camera projection/reference bbox, LiDAR XY/XZ views, source annotation/provenance, reviewer ID, confidence and export. It contains no checker scores/alarms. Each reviewer exports separately; decisions are only in tab memory until exported.
+
+`python -m integration.natural_review adjudicate --packet <packet.json> --review <reviewer1.json> --review <reviewer2.json> --adjudications <adjudications.json> --out <new-result.json>` validates identities/attestations, records conflicts, requires a distinct adjudicator, and exports the original evaluator-compatible CSV. With no submissions, all 110 stay pending and metrics stay N/A. Do not distribute scores or the synthetic QC viewer as a natural review package.

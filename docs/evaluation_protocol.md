@@ -69,3 +69,7 @@ and reviewer verdicts are never overwritten. The manifest supplies the local dat
 Open `report.html` locally: all 136 objects and all 67 variants per object, original camera pixels,
 GT/clean/current/envelope layer switches, metrics, warnings and CSV export. This viewer is separate
 from native CVAT; the new dataset is not imported as lossy yaw-only annotations.
+
+## Remediation sensitivity analysis
+
+Run `python -m kitti_checker.threshold_tradeoff --scores <new-scores.csv> --out <new-report.json>`. It uses validation only (22 objects, 1,474 samples), reports clean-anchor FPR, review/eligibility, sample metrics and macro/per-object, family and signed-severity breakdowns at all 100 thresholds. It returns no deployment threshold. Preserve .85/.99 historical test results; a new operating point requires owner-approved costs and fresh holdout. See [remediation report](ai2_remediation_report.md).

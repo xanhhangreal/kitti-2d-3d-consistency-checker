@@ -1,0 +1,94 @@
+{
+  "rule": "fixed CVAT M44 status, no threshold tuning",
+  "evaluation_scope": "scored pairs with independently confirmed verdicts; unpaired cases excluded",
+  "all": {
+    "scored_pairs": 110,
+    "scored_pairs_pending": 110,
+    "scored_pairs_uncertain": 0,
+    "scored_pairs_confirmed": 0,
+    "reviews_on_unscored_cases": 0,
+    "confirmed_outcomes": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "tn": 0
+    },
+    "errors_on_confirmed_pairs": {
+      "false_alarms": [],
+      "missed_mismatches": []
+    },
+    "precision": null,
+    "mismatch_recall": null,
+    "f1": null,
+    "false_positive_rate": null,
+    "low_iou_vs_random": null
+  },
+  "batches": {
+    "A": {
+      "scored_pairs": 47,
+      "scored_pairs_pending": 47,
+      "scored_pairs_uncertain": 0,
+      "scored_pairs_confirmed": 0,
+      "reviews_on_unscored_cases": 0,
+      "confirmed_outcomes": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "errors_on_confirmed_pairs": {
+        "false_alarms": [],
+        "missed_mismatches": []
+      },
+      "precision": null,
+      "mismatch_recall": null,
+      "f1": null,
+      "false_positive_rate": null,
+      "low_iou_vs_random": null
+    },
+    "B": {
+      "scored_pairs": 48,
+      "scored_pairs_pending": 48,
+      "scored_pairs_uncertain": 0,
+      "scored_pairs_confirmed": 0,
+      "reviews_on_unscored_cases": 0,
+      "confirmed_outcomes": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "errors_on_confirmed_pairs": {
+        "false_alarms": [],
+        "missed_mismatches": []
+      },
+      "precision": null,
+      "mismatch_recall": null,
+      "f1": null,
+      "false_positive_rate": null,
+      "low_iou_vs_random": null
+    },
+    "C": {
+      "scored_pairs": 15,
+      "scored_pairs_pending": 15,
+      "scored_pairs_uncertain": 0,
+      "scored_pairs_confirmed": 0,
+      "reviews_on_unscored_cases": 0,
+      "confirmed_outcomes": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "tn": 0
+      },
+      "errors_on_confirmed_pairs": {
+        "false_alarms": [],
+        "missed_mismatches": []
+      },
+      "precision": null,
+      "mismatch_recall": null,
+      "f1": null,
+      "false_positive_rate": null,
+      "low_iou_vs_random": null
+    }
+  }
+}

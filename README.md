@@ -288,3 +288,7 @@ Lệnh kiểm tra mã ca, khoảng frame và hash nhãn/calibration. Có thể l
 ## Hiện vật prototype CVAT
 
 - [Prototype HTML](examples/cvat/kitti-2d-3d-consistency-checker.html), [CSV đối chiếu](examples/cvat/QC_000008_theo_do_sau.csv) và [ảnh K6](examples/cvat/K6-000008-doi-chieu.png) là hiện vật đối chiếu **CVAT với KITTI** của frame `000008`, không phải kết quả hay nhãn duyệt của checker KITTI gốc.
+
+## AI 2 remediation (11 December 2026)
+
+[Verified remediation handoff](docs/ai2_remediation_report.md): seven contract failures fixed; 118 tests pass, independent 9,112-record audit passes. Native exact-vertex QC and PostgreSQL persistence tested on isolated port 18081. No main merge/push or production deployment. Natural recall and empirical reprojection stay N/A; .99 is not approved for operation.
