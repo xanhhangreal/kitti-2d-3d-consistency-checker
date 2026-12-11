@@ -1,7 +1,8 @@
 # Kế hoạch thực thi hoàn thiện M44
 
-**Ngày lập:** 11/12/2026  
-**Căn cứ:** roadmap `M44_roadmap_hoan_thien_du_an.md`, [audit tích hợp v2](final_integration_report_v2.md), [evaluation protocol](evaluation_protocol.md).  
+**Ngày lập:** 11/12/2026
+
+**Căn cứ:** roadmap `M44_roadmap_hoan_thien_du_an.md`, [audit tích hợp v2](final_integration_report_v2.md), [evaluation protocol](evaluation_protocol.md).
 **Phạm vi:** KITTI Object 2D–3D checker và CVAT QC pilot. Tracking là nhánh mở rộng, không phải điều kiện thay thế cho ground truth Object.
 
 ## 1. Đích đến và trạng thái xuất phát
