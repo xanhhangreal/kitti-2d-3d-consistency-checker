@@ -142,3 +142,11 @@ Lịch trên là **ước lượng**, không phải cam kết: nút thắt chín
 | WP6–WP7 | Chưa bắt đầu | Scale benchmark và final report sau khi evidence độc lập hoàn thành |
 
 Chi tiết và evidence ở [CVAT report](cvat_acceptance_report.md), [natural review](natural_mismatch_review_protocol.md), [reprojection guideline](reprojection_annotation_guideline.md) và [threshold protocol](threshold_selection_protocol.md). Docker daemon không còn kết nối lúc cập nhật nên runtime của Compose clone cần được xác minh lại trước khi thao tác tiếp.
+
+### Cập nhật checkpoint 12/12/2026
+
+- **WP1 PASS trong phạm vi Demo/Pilot QA:** Docker đã hoạt động trở lại; Compose clone restore trên cổng 18082 đọc lại QC/review qua API và full UI reload. Bốn bbox `Car` thật từ KITTI `label_2` được đưa vào task QA clone; source version bất biến qua QC 268 mẫu, kết quả hiện hành không stale. Hai tài khoản khác nhau xác nhận stale POST 409. Xem [biên bản acceptance](cvat_acceptance_report.md).
+- **WP0 kiểm tra lại trên integration commit `42d6290`:** 118/118 tests, 9.112/9.112 audit đạt; remote `main` chưa thay đổi tại thời điểm preflight, merge-tree không có conflict.
+- **WP2 đang chờ scope acceptance:** [release candidate notes](release_notes_demo_pilot.md) đã chuẩn bị; chưa merge/push `main`. Khi chủ dự án chấp thuận nhãn và giới hạn Demo/Pilot, xác minh Git lần cuối rồi thực hiện merge/smoke/push theo quy trình.
+- **WP3–WP5 vẫn chờ evidence/tiêu chí từ người:** Hai reviewer thật, correspondence vật lý độc lập, giới hạn FPR/REVIEW và fresh holdout. Không tự điền natural/reprojection metrics hay threshold.
+- **WP6 mới có số đo offline một phần:** Ba lượt audit 9.112 mẫu đều PASS; hai lượt có thời gian 62,287 s và 53,356 s. Đây là full-audit throughput, không phải checker-only hoặc CVAT scale. Chưa có staged-load, số đo RAM đáng tin cậy hay cold/warm được kiểm soát; xem [báo cáo scale](cvat_scale_test_report.md).

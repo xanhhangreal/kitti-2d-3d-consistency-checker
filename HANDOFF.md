@@ -1,5 +1,9 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
+## Cập nhật checkpoint 12/12/2026
+
+[Gate CVAT QA](docs/cvat_acceptance_report.md) đã đạt trong phạm vi Demo/Pilot: Compose clone restore qua API/UI full reload; bốn bbox `Car` KITTI thật giữ nguyên source version sau QC 268 mẫu; hai tài khoản QA xác nhận stale POST 409. [Release candidate notes](docs/release_notes_demo_pilot.md) ghi rõ giới hạn và bước merge còn chờ chủ dự án chấp nhận phạm vi. Trên integration commit `42d6290`, 118/118 tests và audit 9.112/9.112 đạt; [benchmark](docs/cvat_scale_test_report.md) mới có số đo offline một phần. Natural Mismatch và independent reprojection vẫn N/A, deployment threshold vẫn null; không tuyên bố Research Evaluation Complete. Các đoạn bên dưới là lịch sử theo thời điểm ghi.
+
 ## Tiến độ triển khai kế hoạch hoàn thiện — 11/12/2026
 
 Xem [kế hoạch thực thi](docs/m44_completion_execution_plan.md) và [biên bản CVAT QA mới](docs/cvat_acceptance_report.md). Trên integration commit `2c09f21`, 118/118 tests và audit 9.112/9.112 mẫu đạt. Task QA #3 có annotation không rỗng: QC không đổi annotation, kết quả 268 mẫu khôi phục qua UI/API, stale POST trả 409. Backup đã restore vào Compose clone riêng và API clone đọc lại QC run/review; **UI trên clone chưa xác nhận được** vì stack tải chậm rồi Docker daemon không còn kết nối. Vì thế chưa merge/push `main`.

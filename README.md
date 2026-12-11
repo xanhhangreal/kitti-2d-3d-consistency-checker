@@ -1,8 +1,12 @@
 # KITTI 2D–3D Consistency Checker
 
+## Demo/Pilot release candidate — 12 December 2026
+
+The isolated [CVAT QA acceptance gate](docs/cvat_acceptance_report.md) now passes, including restored-clone API/UI reload and a real KITTI non-empty source-annotation immutability check. The [Demo/Pilot release notes](docs/release_notes_demo_pilot.md) define the supported scope; `main` has not been merged or pushed. [Scale evidence](docs/cvat_scale_test_report.md) is offline-only and partial. Natural mismatch and independent reprojection metrics are still N/A, and the deployment threshold remains null. Do not interpret this as production or research completion.
+
 ## Completion work — 11 December 2026
 
-The current execution [plan](docs/m44_completion_execution_plan.md), [CVAT acceptance report](docs/cvat_acceptance_report.md), [natural-review handoff](docs/natural_mismatch_review_protocol.md), [independent-point guideline](docs/reprojection_annotation_guideline.md), and [threshold protocol](docs/threshold_selection_protocol.md) supersede the historical status paragraphs below. The integration branch now passes 118/118 tests and the 9,112-sample independent audit. A non-empty CVAT QA task and restored-clone API checks passed, but restored-clone **UI reload remains unverified**; `main` is not merged. Natural/reprojection metrics remain N/A and no deployment threshold is approved.
+The execution [plan](docs/m44_completion_execution_plan.md), [CVAT acceptance report](docs/cvat_acceptance_report.md), [natural-review handoff](docs/natural_mismatch_review_protocol.md), [independent-point guideline](docs/reprojection_annotation_guideline.md), and [threshold protocol](docs/threshold_selection_protocol.md) record this checkpoint. As of **11 December**, 118/118 tests and the 9,112-sample audit passed; a non-empty CVAT QA task and restored-clone API checks passed, but clone UI reload was still unverified. The 12 December update above supersedes that UI status. Natural/reprojection metrics remained N/A and no deployment threshold was approved.
 
 ## Integration audit history — 11/12/2026
 
