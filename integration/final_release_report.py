@@ -84,12 +84,12 @@ def main():
             '180-degree heading and other 3D ambiguity cannot generally be resolved by 2D envelope IoU.',
             '110 natural paired verdicts pending; zero accepted independent 2D/3D landmarks.',
             'No fresh native CVAT image build; existing isolated images tested, production untouched.'])
-    with (out/'final_integration.json').open('x',encoding='utf-8') as stream:
+    with (out/'final_integration.json').open('x',encoding='utf-8',newline='\n') as stream:
         json.dump(report,stream,indent=2,ensure_ascii=False,allow_nan=False)
         stream.write('\n')
     base, current = test['operational_085'], test['all']
     with (out/'final_comparison.csv').open('x',encoding='utf-8',newline='') as stream:
-        writer=csv.writer(stream)
+        writer=csv.writer(stream,lineterminator='\n')
         writer.writerow(['metric','baseline','pilot','status','baseline_numerator','baseline_denominator',
                          'pilot_numerator','pilot_denominator','formula','cohort'])
         for name,formula,num,den in [('synthetic_mismatch_recall','TP/(TP+FN)',lambda m:m['tp'],lambda m:m['tp']+m['fn']),
