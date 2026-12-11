@@ -1,0 +1,11 @@
+metric,baseline_085,pilot_099,status,cohort
+synthetic_recall,0.25339602925809823,0.5172413793103449,Measured,1914 corrupted test samples
+precision,1.0,0.9850746268656716,Measured,1943 test samples
+f1,0.4043351396415173,0.6783144912641316,Measured,1943 test samples
+clean_fpr,0,0.5172413793103449,Measured,29 clean anchors
+eligible_clean_fpr,0,1.0,Measured,15 eligible clean anchors
+review_rate,0.4827586206896552,0.4827586206896552,Measured,1943 test samples
+natural_recall,N/A,N/A,N/A,110 paired cases pending real verdicts
+independent_reprojection_mean_px,N/A,N/A,N/A,no accepted independent physical correspondences
+independent_reprojection_median_px,N/A,N/A,N/A,no accepted independent physical correspondences
+independent_reprojection_p95_px,N/A,N/A,N/A,no accepted independent physical correspondences

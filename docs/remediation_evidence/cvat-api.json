@@ -1,0 +1,30 @@
+{
+  "task_ids": [
+    1,
+    2
+  ],
+  "exact_samples": 938,
+  "exact_vertex_max_error_m": 0,
+  "invalid_retained": 1,
+  "checks": {
+    "save_read": true,
+    "duplicate_idempotence": true,
+    "frame_object_filter": true,
+    "invalid_schema_rejected": true,
+    "invalid_mapping_rejected": true,
+    "invalid_geometry_rejected": true,
+    "invalid_metadata_rejected": true,
+    "stale_version_rejected": true,
+    "calibration_hash_verified": true,
+    "image_hash_verified": true,
+    "anonymous_denied": true,
+    "camera_results_persisted": true,
+    "export_reload": true
+  },
+  "annotation_sha256_before": "f0e5014be513143b6734b2ab56352b92e85cef8a7b47489bc14498a8cd851d1a",
+  "annotation_sha256_after": "f0e5014be513143b6734b2ab56352b92e85cef8a7b47489bc14498a8cd851d1a",
+  "result_id": "3455ab831e1d32277120bc01fa4349ab35674885a1aa2f621a1b617ac060e3fe",
+  "source_annotation_version": "9c082500e4a5eafdde1e213a14e540123d953116cfa33b39c2d21804fac2ee24",
+  "browser_reload": "PASS; see cvat-browser.json",
+  "browser_navigation": "PASS; see cvat-browser.json"
+}

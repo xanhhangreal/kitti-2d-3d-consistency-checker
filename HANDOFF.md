@@ -1,5 +1,35 @@
 # Bàn giao dự án M44 — KITTI 2D–3D Consistency Checker
 
+## Cập nhật checkpoint 12/12/2026
+
+[Gate CVAT QA](docs/cvat_acceptance_report.md) đã đạt trong phạm vi Demo/Pilot: Compose clone restore qua API/UI full reload; bốn bbox `Car` KITTI thật giữ nguyên source version sau QC 268 mẫu; hai tài khoản QA xác nhận stale POST 409. [Release candidate notes](docs/release_notes_demo_pilot.md) ghi rõ giới hạn và bước merge còn chờ chủ dự án chấp nhận phạm vi. Trên integration commit `42d6290`, 118/118 tests và audit 9.112/9.112 đạt; [benchmark](docs/cvat_scale_test_report.md) mới có số đo offline một phần. Natural Mismatch và independent reprojection vẫn N/A, deployment threshold vẫn null; không tuyên bố Research Evaluation Complete. Các đoạn bên dưới là lịch sử theo thời điểm ghi.
+
+## Tiến độ triển khai kế hoạch hoàn thiện — 11/12/2026
+
+Xem [kế hoạch thực thi](docs/m44_completion_execution_plan.md) và [biên bản CVAT QA mới](docs/cvat_acceptance_report.md). Trên integration commit `2c09f21`, 118/118 tests và audit 9.112/9.112 mẫu đạt. Task QA #3 có annotation không rỗng: QC không đổi annotation, kết quả 268 mẫu khôi phục qua UI/API, stale POST trả 409. Backup đã restore vào Compose clone riêng và API clone đọc lại QC run/review; **UI trên clone chưa xác nhận được** vì stack tải chậm rồi Docker daemon không còn kết nối. Vì thế chưa merge/push `main`.
+
+[Gói duyệt mù 110 cặp](docs/natural_mismatch_review_protocol.md), [gói media reprojection 8 frame](docs/reprojection_annotation_guideline.md#score-free-media-handoff--11122026) và [phân tích threshold validation](docs/threshold_selection_protocol.md) đã chuẩn bị. Chưa có hai reviewer/annotator độc lập và fresh holdout; Natural Mismatch và Independent Reprojection Error vẫn N/A, `deployment_threshold = null`. Dữ liệu/gói/backup ở `outputs/` cục bộ, không theo Git. Các mục bên dưới là hồ sơ lịch sử, không thay thế cập nhật này.
+
+## Nghiệm thu tích hợp lần 1, 11/12/2026 — KHÔNG MERGE MAIN
+
+Xem [báo cáo kiểm định độc lập](docs/final_integration_report.md). Worktree `final-validation`,
+branch `integration/m44-final-validation` đã nhận AI 1 bằng merge commit `b1b14a3`; phần AI 2
+chưa commit và chưa merge. 43 test có sẵn đạt; 20 test hợp đồng mới có 13 đạt, **7 lỗi**
+(hình học cuboid, relative paths, error metadata). 9.112 mẫu và hash nguồn được kiểm tra đầy đủ.
+CVAT Task 11 hiện score/overlay đúng nhưng mất kết quả QC sau reload; chưa có native adapter
+cho dataset tám đỉnh LiDAR. Main/remote vẫn `e219a1d`, chưa push. Không triển khai ngưỡng .99:
+FPR test 15/29, eligible-only 15/15. Natural/independent reprojection giữ N/A.
+Giữ nguyên worktree/branch nguồn và các sửa đổi chưa bàn giao; sửa blocker, chốt commit AI 2,
+rồi chạy lại các gate theo báo cáo. Đây là trạng thái lịch sử trước remediation;
+xem [báo cáo AI 2](docs/ai2_remediation_report.md) cho handoff mới.
+
+**Evaluation 11/12/2026:** xem [báo cáo kiểm chứng mới](docs/final_report.md),
+[protocol](docs/evaluation_protocol.md) và [CVAT acceptance](docs/cvat-evaluation-acceptance.md).
+Nhánh `feature/m44-checker-evaluation` đã đọc 9.112 mẫu AI 1, tạo viewer ảnh thật và báo cáo test;
+43 test Python đạt. Ngưỡng F1 0,99 có FPR cao, không triển khai. Natural recall/reprojection độc lập
+vẫn N/A; native CVAT full-vertex integration và kiểm thử đăng nhập còn mở tại thời điểm
+báo cáo pilot ban đầu. Các mốc bên dưới là lịch sử.
+
 **Bổ sung demo ảnh KITTI thật (10/12/2026):** [bộ tạo lỗi trên bản sao nhãn Object](integration/cvat_kitti_injection_demo.py) dùng ảnh/calib nguyên byte của `000008/K6`, sáu lỗi có đáp án và [hướng dẫn riêng](docs/cvat-real-kitti-injection.md). Python checker phát hiện 5/6 lỗi ở IoU 0,85; yaw +180° là ca bỏ sót. Báo cáo/ảnh/ZIP ở `outputs/cvat-kitti-real-injection-v1/` cục bộ, không theo Git. Đây là lỗi nhân tạo trên ảnh thật, không phải recall lỗi tự nhiên; dữ liệu KITTI gốc không bị sửa.
 
 **Hướng demo/bản nộp 10/12/2026:** theo yêu cầu chủ dự án, ưu tiên frontend CVAT, các ca sai tổng hợp có đáp án, visualization + consistency score và báo cáo baseline → pilot; không chờ 110 verdict LiDAR/12 đoạn Tracking để phát hành bản **demo**. [Bộ tạo fixture](integration/cvat_demo_fixture.py) sinh năm lỗi gồm X, độ sâu, yaw và bbox 2D, ZIP nạp vào CVAT và dashboard; [hướng dẫn](docs/cvat-demo.md#demo-tự-chứa-cho-bản-nộp-ca-sai-tổng-hợp) giải thích phạm vi chỉ số. Một lỗi yaw không bị IoU gắn cờ, recall tổng hợp 4/5; không đổi tên thành recall lỗi thật. Reprojection error trên nhãn thật vẫn N/A. Các mục bên dưới giữ hồ sơ trạng thái/giới hạn đánh giá độc lập trước khi đổi hướng, không còn là gate phát hành demo.
@@ -188,3 +218,7 @@ Không có lỗi kiểm thử hoặc diagnostic hiện biết sau lần chạy g
 - **Yêu cầu báo cáo ngoài repo:** từng có yêu cầu cập nhật `nhat-ky-tuan/tuan-04.md` ở repository riêng `AI20K-Build-Phase-Cohort-5/A-052`, nhưng lượt thực hiện bị người dùng ngắt và **chưa ghi/push cập nhật**. Không khẳng định nhật ký nhóm đã được sửa; xử lý như nhiệm vụ riêng nếu người dùng yêu cầu tiếp.
 
 **Điểm dừng thực tế:** demo Task QC 2D và duyệt mù job 3D đã xong trên stack thử; A/B/C đã xử lý kết luận của 64 bbox chưa ghép và vẫn chờ verdict 110 cặp. Luồng Tracking đã chốt pilot và thử ba mức dịch; bước tiếp là nhận 12 verdict ở lô v1, chạy nhóm hiệu chỉnh rồi chạy nhóm giữ riêng. Không suy ra độ chính xác trên lỗi thật từ thử nghiệm lỗi tạo.
+
+## AI 2 remediation handoff ? 11 December 2026
+
+Continue from [the remediation report](docs/ai2_remediation_report.md), not the historical incomplete AI 2 report. Branch feature/m44-checker-evaluation now has its own preserved implementation and remediation commits. Re-audit all gates independently; do not merge main automatically. The isolated 18081 QA stack, new evidence, rollback and exact test scopes are documented there. No reviewer truth or independent landmarks were fabricated.

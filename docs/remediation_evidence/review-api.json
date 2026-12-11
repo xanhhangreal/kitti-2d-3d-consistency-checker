@@ -1,0 +1,11 @@
+{
+  "rows": 938,
+  "score_fields_absent": true,
+  "save_read": true,
+  "invalid_case_rejected": true,
+  "attestation_required": true,
+  "annotation_unchanged": true,
+  "annotation_sha256": "f0e5014be513143b6734b2ab56352b92e85cef8a7b47489bc14498a8cd851d1a",
+  "scope": "QA fixture only, excluded from natural ground truth",
+  "browser_reload": "PASS: separate review restored one QA fixture decision after full reload"
+}

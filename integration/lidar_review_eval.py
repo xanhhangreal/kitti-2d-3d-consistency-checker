@@ -103,6 +103,8 @@ def evaluate(rows, verdicts):
         'errors_on_confirmed_pairs': errors,
         'precision': precision,
         'mismatch_recall': recall,
+        'f1': 2 * tp / (2 * tp + fp + fn) if complete and 2 * tp + fp + fn else None,
+        'false_positive_rate': fp / (fp + outcomes['tn']) if complete and fp + outcomes['tn'] else None,
         'low_iou_vs_random': ranked,
     }
 

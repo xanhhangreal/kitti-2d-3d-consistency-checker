@@ -1,0 +1,576 @@
+diff --git a/cvat-ui/src/components/task-page/m44-exact-qc.tsx b/cvat-ui/src/components/task-page/m44-exact-qc.tsx
+new file mode 100644
+index 0000000..ce5c008
+--- /dev/null
++++ b/cvat-ui/src/components/task-page/m44-exact-qc.tsx
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: MIT
++import React, { useEffect, useRef, useState } from 'react';
++import { Alert, Button, Modal, Select, Space, Typography } from 'antd';
++import { Task } from 'cvat-core-wrapper';
++import { loadQC, saveQC } from 'utils/m44-qc-api';
++
++export function Projection({ task, row }: { task: Task; row: any }): JSX.Element {
++    const ref = useRef<HTMLCanvasElement>(null);
++    const [error, setError] = useState('');
++    useEffect(() => {
++        let active = true; setError('');
++        (async () => {
++            const job = task.jobs.find((j) => j.id === row.job_id);
++            if (!job) throw new Error('Saved job no longer exists');
++            const frame = await job.frames.get(row.frame);
++            const { imageData } = await frame.data();
++            if (!active || !ref.current) return;
++            if (imageData instanceof Blob) throw new Error('Exact QC requires a camera-image task');
++            const canvas = ref.current; canvas.width = frame.width; canvas.height = frame.height;
++            const ctx = canvas.getContext('2d'); if (!ctx) return;
++            ctx.drawImage(imageData, 0, 0); ctx.lineWidth = 2;
++            ctx.strokeStyle = '#00ff40'; const b = row.bbox; ctx.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
++            for (const [points, color] of [[row.clean_uv, '#409cff'], [row.projected_uv, '#ff4050']]) {
++                if (!points) continue; ctx.strokeStyle = color;
++                for (const [a, z] of row.edges) {
++                    ctx.beginPath(); ctx.moveTo(points[a][0], points[a][1]);
++                    ctx.lineTo(points[z][0], points[z][1]); ctx.stroke();
++                }
++            }
++        })().catch((e) => { if (active) setError(String(e)); });
++        return () => { active = false; };
++    }, [task.id, row.sample_id]);
++    return <>{error && <Alert type='error' message={error} />}<canvas aria-label='Exact LiDAR projection' ref={ref} style={{ width: '100%' }} /></>;
++}
++
++export default function M44ExactQC({ task }: { task: Task }): JSX.Element {
++    const [open, setOpen] = useState(false); const [saved, setSaved] = useState<any>(null);
++    const [selected, setSelected] = useState(''); const [error, setError] = useState('');
++    const [busy, setBusy] = useState(false);
++    function accept(result: any): void { setSaved(result); setSelected(result?.rows[0]?.sample_id || ''); }
++    async function restore(): Promise<void> {
++        setError('');
++        try { const response = await loadQC(task.id, 'velodyne_exact'); accept(response.result); }
++        catch (e) { setError(`Could not load persisted QC: ${String(e)}`); }
++    }
++    useEffect(() => { void restore(); }, [task.id]);
++    async function upload(file: File): Promise<void> {
++        setBusy(true); setError('');
++        try {
++            const payload = JSON.parse(await file.text());
++            if (payload.mode !== 'velodyne_exact') throw new Error('Choose an exact-vertex packet, not annotation JSON');
++            const state = await loadQC(task.id, 'velodyne_exact');
++            accept(await saveQC(task.id, payload, state.source_annotation_version));
++        } catch (e) { setError(`QC was not saved: ${String(e)}`); }
++        finally { setBusy(false); }
++    }
++    const row = saved?.rows.find((r: any) => r.sample_id === selected);
++    function exportRun(): void {
++        const blob = new Blob([JSON.stringify(saved.payload)], { type: 'application/json' });
++        const url = URL.createObjectURL(blob); const a = document.createElement('a');
++        a.href = url; a.download = `M44-${saved.result_id}.json`; a.click(); URL.revokeObjectURL(url);
++    }
++    return <><Button onClick={() => { setOpen(true); void restore(); }}>M44 · Exact LiDAR QC</Button>
++        <Modal title='M44 · Exact LiDAR QC' open={open} onCancel={() => setOpen(false)} width={1180} footer={null}>
++            <Space direction='vertical' style={{ width: '100%' }}>
++                <Typography.Text>Read-only exact vertices · green: 2D reference · blue: clean · red: current. QC is not a natural verdict.</Typography.Text>
++                <label>Verified exact-vertex packet <input aria-label='Exact vertex packet' type='file' accept='.json' disabled={busy}
++                    onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} /></label>
++                <Button disabled={busy} onClick={() => void restore()}>Reload saved QC</Button>
++                {error && <Alert type='error' message={error} />}
++                {saved && <>
++                    <Typography.Text>Saved: {saved.created_at} · {saved.rows.length} samples · threshold {saved.threshold} (not production-approved)</Typography.Text>
++                    {saved.stale && <Alert type='warning' message='STALE: source annotations changed; this is a historical result. Re-run QC.' />}
++                    <Button onClick={exportRun}>Export exact packet</Button>
++                    <Select aria-label='Exact sample' showSearch style={{ width: '100%' }} value={selected} onChange={setSelected}
++                        options={saved.rows.map((r: any) => ({ value: r.sample_id, label: `${r.frame_id}/K${r.object_id} · ${r.sample_id} · ${r.status}` }))} />
++                    {row && <><Typography.Text strong>Score: {row.consistency_score ?? 'N/A'} · {row.status} · {row.warning_reason}</Typography.Text>
++                        <Typography.Text>Task {row.task_id} / job {row.job_id} / frame {row.frame_id} / object {row.object_id} / sample {row.sample_id}</Typography.Text>
++                        <Projection task={task} row={row} />
++                        <a href={`/tasks/${task.id}/jobs/${row.job_id}?frame=${row.frame}`}>Open mapped frame in job</a>
++                        <details><summary>Exact geometry and provenance</summary><pre>{JSON.stringify({ vertices_xyz: row.vertices_xyz,
++                            coordinate_frame: row.coordinate_frame, unit: row.unit, geometry_valid: row.geometry_valid,
++                            projection_valid: row.projection_valid, calibration: row.calibration_reference }, null, 2)}</pre></details>
++                    </>}
++                </>}
++            </Space>
++        </Modal></>;
++}
+diff --git a/cvat-ui/src/components/task-page/m44-exact-review.tsx b/cvat-ui/src/components/task-page/m44-exact-review.tsx
+new file mode 100644
+index 0000000..51914ac
+--- /dev/null
++++ b/cvat-ui/src/components/task-page/m44-exact-review.tsx
+@@ -0,0 +1,49 @@
++import React, { useEffect, useState } from 'react';
++import { Alert, Button, Checkbox, Input, InputNumber, Modal, Select, Space } from 'antd';
++import { getCore, Task } from 'cvat-core-wrapper';
++import { Projection } from './m44-exact-qc';
++
++export default function M44ExactReview({ task }: { task: Task }): JSX.Element {
++    const [open, setOpen] = useState(false); const [packet, setPacket] = useState<any>(null);
++    const [selected, setSelected] = useState(''); const [verdict, setVerdict] = useState('');
++    const [reason, setReason] = useState(''); const [confidence, setConfidence] = useState<number | null>(null);
++    const [blind, setBlind] = useState(false); const [error, setError] = useState('');
++    async function load(data?: object): Promise<void> {
++        setError('');
++        try {
++            const r = await getCore().server.request(`/api/tasks/${task.id}/m44-qc-review`, { method: data ? 'PUT' : 'GET', data });
++            setPacket(r.data); if (!selected && r.data) setSelected(r.data.rows[0].sample_id);
++        } catch (e) { setError(String(e)); }
++    }
++    useEffect(() => {
++        const own = packet?.decisions.find((d: any) => d.sample_id === selected);
++        setVerdict(own?.verdict || ''); setReason(own?.reason || ''); setConfidence(own?.confidence ?? null);
++    }, [selected, packet]);
++    const row = packet?.rows.find((r: any) => r.sample_id === selected);
++    function exportOwn(): void {
++        const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([JSON.stringify({
++            result_id: packet.result_id, reviewer: packet.reviewer, scope: packet.scope, decisions: packet.decisions,
++        }, null, 2)], { type: 'application/json' })); a.href = url; a.download = 'M44-own-QC-review.json'; a.click(); URL.revokeObjectURL(url);
++    }
++    return <><Button onClick={() => { setOpen(true); void load(); }}>M44 · Separate review</Button>
++        <Modal title='M44 · Separate review' open={open} onCancel={() => setOpen(false)} width={1180} footer={null}>
++            <Space direction='vertical' style={{ width: '100%' }}>
++                <Alert type='info' message='No checker scores or alarms here. This synthetic review is separate from natural evaluation. Do not review after viewing QC scores.' />
++                {error && <Alert type='error' message={error} />}
++                {packet && <><span>Reviewer: {packet.reviewer} · {packet.decisions.length} own saved decisions</span>
++                    {packet.stale && <Alert type='warning' message='Stale source: saving is disabled' />}
++                    <Button onClick={() => void load()}>Reload own decisions</Button><Button onClick={exportOwn}>Export own decisions</Button>
++                    <Select aria-label='Review sample' showSearch style={{ width: '100%' }} value={selected} onChange={setSelected}
++                        options={packet.rows.map((r: any) => ({ value: r.sample_id, label: `${r.frame_id}/K${r.object_id} · ${r.sample_id}` }))} />
++                    {row && <Projection task={task} row={row} />}
++                    <Select aria-label='Independent verdict' placeholder='Choose verdict' value={verdict || undefined} onChange={setVerdict}
++                        options={['khớp', 'lệch rõ', 'chưa đủ căn cứ'].map((v) => ({ value: v, label: v }))} style={{ width: 300 }} />
++                    <Input.TextArea aria-label='Review reason' value={reason} onChange={(e) => setReason(e.target.value)} />
++                    <InputNumber aria-label='Review confidence' min={0} max={1} step={0.05} value={confidence} onChange={(v) => setConfidence(v as number | null)} />
++                    <Checkbox checked={blind} onChange={(e) => setBlind(e.target.checked)}>I did not consult scores or another reviewer's decisions</Checkbox>
++                    <Button disabled={!blind || !verdict || !reason.trim() || confidence === null || packet.stale}
++                        onClick={() => void load({ result_id: packet.result_id, sample_id: selected, verdict, reason, confidence, blind_attestation: blind })}>Save separate review</Button>
++                </>}
++            </Space>
++        </Modal></>;
++}
+diff --git a/cvat-ui/src/components/task-page/m44-kitti-task-qc.tsx b/cvat-ui/src/components/task-page/m44-kitti-task-qc.tsx
+index 50a4321..e05491f 100644
+--- a/cvat-ui/src/components/task-page/m44-kitti-task-qc.tsx
++++ b/cvat-ui/src/components/task-page/m44-kitti-task-qc.tsx
+@@ -10,6 +10,7 @@ import {
+ import { extractTxtEntriesFromZipBuffer } from 'utils/m44-zip';
+ import { EDGES, checkPairs, indexSources, kittiContextId, kittiFrameId, rankedFlags } from 'utils/m44-kitti-task-qc';
+ import type { Candidate, Sources } from 'utils/m44-kitti-task-qc';
++import { loadQC, saveQC, cameraResult } from 'utils/m44-qc-api';
+ 
+ interface Props { task: Task; meta: FramesMetaData }
+ interface FrameIssue { frame: number; reason: string }
+@@ -106,7 +107,19 @@ export default function M44KittiTaskQC({ task, meta }: Props): JSX.Element {
+     const [busy, setBusy] = useState(false);
+     const [progress, setProgress] = useState(0);
+     const [error, setError] = useState('');
+-    const stop = useRef(false);
++    const [savedInfo, setSavedInfo] = useState('');
++const stop = useRef(false);
++useEffect(() => {
++    let active = true;
++    loadQC(task.id, 'kitti_camera').then(({ result: saved }) => {
++        if (!active || !saved) return;
++        setResult(cameraResult(saved));
++        setSources(new Map(Object.entries(saved.payload.frames) as [string, Sources][]));
++        setThreshold(String(saved.threshold));
++        setSavedInfo(`Saved: ${saved.created_at}${saved.stale ? ' · STALE source annotations' : ''}`);
++    }).catch((e) => { if (active) setError(`Persistence unavailable: ${String(e)}`); });
++    return () => { active = false; };
++}, [task.id]);
+     useEffect(() => () => { stop.current = true; }, []);
+ 
+     async function loadSources(files: File[]): Promise<void> {
+@@ -197,7 +210,20 @@ export default function M44KittiTaskQC({ task, meta }: Props): JSX.Element {
+                 if (done % 25 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+                 setProgress(Math.floor(100 * done / frames.length));
+             }
+-            if (!stop.current) setResult({ rows, issues, total: frames.length });
++            if (!stop.current) {
++            if (issues.length) {
++                setResult({ rows, issues, total: frames.length });
++                setSavedInfo('Not saved: resolve frame/source errors first');
++            } else {
++                const state = await loadQC(task.id, 'kitti_camera');
++                const payload = { schema_version: 1, mode: 'kitti_camera', threshold: value,
++                    frames: Object.fromEntries(frames.map(({ id }) => [id, sources.get(id || '')])) };
++                const saved = await saveQC(task.id, payload, state.source_annotation_version);
++                setResult(cameraResult(saved)); setSavedInfo(`Saved: ${saved.created_at}`);
++            }
++        }
++    } catch (e) {
++        setError(`QC was not persisted: ${String(e)}`);
+         } finally {
+             setBusy(false);
+         }
+@@ -216,6 +242,7 @@ export default function M44KittiTaskQC({ task, meta }: Props): JSX.Element {
+                     <Typography.Text>
+                         Chọn nguồn KITTI label_2 và calib. Kết quả QC không thay đổi annotation của task.
+                     </Typography.Text>
++                    <Typography.Text>{savedInfo}</Typography.Text>
+                     <Space wrap>
+                         <label>
+                             ZIP nguồn KITTI
+diff --git a/cvat-ui/src/components/task-page/task-page.tsx b/cvat-ui/src/components/task-page/task-page.tsx
+index 02cd14e..45cf8c1 100644
+--- a/cvat-ui/src/components/task-page/task-page.tsx
++++ b/cvat-ui/src/components/task-page/task-page.tsx
+@@ -27,6 +27,8 @@ import { updateTaskAsync, updateTaskMetadataAsync } from 'actions/tasks-actions'
+ import TopBarComponent from './top-bar';
+ import DetailsComponent from './details';
+ import M44KittiTaskQC from './m44-kitti-task-qc';
++import M44ExactQC from './m44-exact-qc';
++import M44ExactReview from './m44-exact-review';
+ import { getCloudStorageById } from './cloud-storage-editor';
+ 
+ const core = getCore();
+@@ -152,7 +154,7 @@ function TaskPageComponent(): JSX.Element {
+                         labelsEditorProps={labelsEditorProps}
+                     />
+                     {taskMeta && taskInstance.mode === 'annotation' && !isAudioTask && (
+-                        <M44KittiTaskQC key={taskInstance.id} task={taskInstance} meta={taskMeta} />
++                        <><M44KittiTaskQC key={taskInstance.id} task={taskInstance} meta={taskMeta} /><M44ExactQC task={taskInstance} /><M44ExactReview task={taskInstance} /></>
+                     )}
+                     <JobListComponent task={taskInstance} onJobUpdate={onJobUpdate} />
+                 </Col>
+diff --git a/cvat-ui/src/utils/m44-qc-api.ts b/cvat-ui/src/utils/m44-qc-api.ts
+new file mode 100644
+index 0000000..0014aae
+--- /dev/null
++++ b/cvat-ui/src/utils/m44-qc-api.ts
+@@ -0,0 +1,22 @@
++import { getCore } from 'cvat-core-wrapper';
++
++export async function loadQC(taskId: number, mode: string): Promise<any> {
++    return (await getCore().server.request(`/api/tasks/${taskId}/m44-qc`, {
++        method: 'GET', params: { qc_mode: mode },
++    })).data;
++}
++
++export async function saveQC(taskId: number, payload: object, sourceVersion: string): Promise<any> {
++    return (await getCore().server.request(`/api/tasks/${taskId}/m44-qc`, {
++        method: 'POST', data: { payload, source_annotation_version: sourceVersion },
++    })).data;
++}
++
++export function cameraResult(saved: any): any {
++    return { total: Object.keys(saved.payload.frames).length, issues: [], rows: saved.rows.map((r: any) => ({
++        frame: r.frame, kittiId: r.frame_id, jobId: r.job_id,
++        pair: { objectId: r.object_id, status: r.status, reason: r.warning_reason,
++            iou: r.consistency_score, meanEdgeErrorPx: r.metrics.mean_edge_error_px,
++            bbox: r.bbox, corners: r.projected_uv || [] },
++    })) };
++}
+diff --git a/cvat/apps/engine/m44_qc.py b/cvat/apps/engine/m44_qc.py
+new file mode 100644
+index 0000000..470bfa3
+--- /dev/null
++++ b/cvat/apps/engine/m44_qc.py
+@@ -0,0 +1,190 @@
++# SPDX-License-Identifier: MIT
++"""Task-scoped immutable QC runs in the existing CVAT PostgreSQL database.
++
++All annotation access is GET; source annotation and geometry are never updated.
++"""
++import json
++from hashlib import sha256
++from pathlib import PurePosixPath
++import numpy as np
++from django.db import transaction
++from rest_framework.exceptions import ValidationError
++from rest_framework.response import Response
++from cvat.apps.dataset_manager.task import get_task_data
++from cvat.apps.engine.models import Task, Job, JobType, M44QCRun, M44QCReview
++from cvat.apps.engine.media_io.frame_provider import TaskFrameProvider
++from kitti_checker.labels import parse_cars,parse_p2
++from kitti_checker.projection import camera_corners, EDGES
++from kitti_checker.scoring import measure,classify
++from kitti_checker.lidar_projection import measure_vertices,to_camera
++from kitti_checker.cuboid_geometry import validate_cuboid
++from kitti_checker.corruption_contract import validate_operations,replay_operations
++from kitti_checker.synthetic_dataset import validate_source_path
++
++CHECKER_VERSION='m44-ai2-remediation-v1'
++
++
++def fingerprint(value):
++    return sha256(json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
++
++
++def annotation_version(task):
++    return fingerprint(get_task_data(task.pk))
++
++
++def mapping(task):
++    provider=TaskFrameProvider(task)
++    jobs=list(Job.objects.filter(segment__task=task,type=JobType.ANNOTATION).select_related('segment'))
++    result={}
++    for image in task.require_data().images.all():
++        fid=PurePosixPath(image.path).stem
++        number=provider.get_rel_frame_number(image.frame)
++        if number in task.data.deleted_frames:continue
++        matches=[j for j in jobs if image.frame in j.segment.frame_set]
++        if len(matches)!=1 or fid in result:raise ValueError('ambiguous frame/job mapping')
++        result[fid]=dict(frame=number,job_id=matches[0].pk,width=image.width,height=image.height)
++    return result
++
++
++def compute(task,payload):
++    if payload.get('schema_version')!=1 or payload.get('mode') not in ('velodyne_exact','kitti_camera'):
++        raise ValueError('Unsupported QC schema/mode')
++    threshold=payload.get('threshold')
++    if type(threshold) not in (int,float) or not np.isfinite(threshold) or not 0<=threshold<=1:
++        raise ValueError('Invalid threshold')
++    sources=payload.get('frames')
++    if not isinstance(sources,dict) or not 0<len(sources)<=1000:raise ValueError('Invalid frame sources')
++    mapped=mapping(task);cars={};rows=[];seen=set();provider=TaskFrameProvider(task)
++    for fid,source in sources.items():
++        if fid not in mapped:raise ValueError(f'{fid}: not uniquely mapped to this task')
++        cars[fid]={c.object_id:c for c in parse_cars(source['labels'])}
++        parse_p2(source['calibration'])
++        if payload['mode']=='velodyne_exact':
++            if sha256(source['calibration'].encode()).hexdigest()!=source['hashes']['calibration_path']:
++                raise ValueError('Calibration fingerprint mismatch')
++            if sha256(source['labels'].encode()).hexdigest()!=source['hashes']['label_path']:
++                raise ValueError('Label fingerprint mismatch')
++            media=provider.get_frame(mapped[fid]['frame']).data
++            raw=media.getvalue() if hasattr(media,'getvalue') else bytes(media)
++            if sha256(raw).hexdigest()!=source['hashes']['image_path']:
++                raise ValueError(f'{fid}: task image does not match dataset SHA-256')
++    samples=payload.get('samples')
++    if payload['mode']=='kitti_camera':
++        samples=[dict(source=dict(frame_id=fid,object_id=oid),sample_id=f'{fid}-K{oid}-camera')
++                 for fid,objects in cars.items() for oid in objects]
++    elif payload.get('dataset_schema')!='m44.synthetic.kitti.v1' or not isinstance(samples,list) or not 0<len(samples)<=20000:
++        raise ValueError('Invalid exact-vertex sample collection')
++    anchors={}
++    for sample in samples:
++        fid=sample['source']['frame_id'];oid=sample['source']['object_id'];sid=sample['sample_id']
++        if (type(oid) is not int or not isinstance(sid,str) or not sid.startswith(f'{fid}-K{oid}-')
++                or fid not in sources or oid not in cars[fid] or sid in seen):raise ValueError('Invalid or duplicate sample identity')
++        seen.add(sid);car=cars[fid][oid];mapping_row=mapped[fid];cal=sources[fid]['calibration']
++        extra={}
++        if payload['mode']=='velodyne_exact':
++            if (sample['schema_version']!='m44.synthetic.kitti.v1' or sample['coordinate_frame']!='VELODYNE'
++                    or sample['unit']!='meter' or type(sample['is_corrupted']) is not bool
++                    or sample['source']['label_line_index']!=oid):raise ValueError('Invalid sample coordinate/identity contract')
++            for key,mod,ext in [('image_path','image_2','png'),('lidar_path','velodyne','bin'),('calibration_path','calib','txt'),('label_path','label_2','txt')]:
++                validate_source_path(sample['source'][key],key,mod,fid,ext)
++            ref=sample['reference_2d']
++            if ref['bbox_xyxy']!=list(car.bbox_2d) or (ref['width'],ref['height'])!=(mapping_row['width'],mapping_row['height']):
++                raise ValueError('Reference bbox/image differs')
++            if sample['quality']['occluded']!=car.occluded or sample['quality']['truncated']!=car.truncated:
++                raise ValueError('Source quality differs')
++            clean=validate_cuboid(sample['clean_cuboid']['vertices_xyz'])
++            current=validate_cuboid(sample['corrupted_cuboid']['vertices_xyz'])
++            validate_cuboid(sample['camera_cuboid']['vertices_xyz'])
++            if not np.allclose(sample['camera_cuboid']['vertices_xyz'],camera_corners(car),atol=1e-8,rtol=0):
++                raise ValueError('Camera anchor geometry differs')
++            if not np.allclose(to_camera(clean,cal),camera_corners(car),rtol=0,atol=1e-8):raise ValueError('Clean geometry differs')
++            if sample['is_corrupted']:
++                ops=validate_operations(sample['corruption'],payload['seed'])
++                if not np.allclose(replay_operations(clean,ops),current,rtol=0,atol=1e-8):raise ValueError('Error metadata/geometry mismatch')
++            else:
++                if sample['corruption'] is not None or not np.array_equal(clean,current):raise ValueError('Clean sample changed')
++                if (fid,oid) in anchors:raise ValueError('Duplicate clean anchor')
++                anchors[(fid,oid)]=sample
++            m=measure_vertices(current,car.bbox_2d,mapping_row['width'],mapping_row['height'],cal)
++            clean_m=measure_vertices(clean,car.bbox_2d,mapping_row['width'],mapping_row['height'],cal)
++            extra=dict(sample=sample,vertices_xyz=current.tolist(),clean_vertices_xyz=clean.tolist(),
++                       coordinate_frame='VELODYNE',unit='meter',clean_uv=clean_m.corners.tolist(),geometry_valid=m.geometry_valid)
++        else:
++            m=measure(car,parse_p2(cal),mapping_row['width'],mapping_row['height'])
++        state,reason=classify(car,m,threshold)
++        rows.append(dict(schema_version=1,task_id=task.pk,job_id=mapping_row['job_id'],frame=mapping_row['frame'],
++                         frame_id=fid,object_id=oid,sample_id=sid,consistency_score=m.iou,status=state,
++                         metrics=dict(iou=m.iou,mean_edge_error_px=m.mean_edge_error_px,edge_errors=m.edge_errors),
++                         warning_reason=reason,calibration_reference=dict(frame_id=fid,sha256=sha256(cal.encode()).hexdigest()),
++                         bbox=list(car.bbox_2d),projected_uv=m.corners.tolist() if m.corners is not None else None,
++                         projection_valid=m.corners is not None,edges=EDGES,**extra))
++    if payload['mode']=='velodyne_exact':
++        for sample in samples:
++            anchor=anchors.get((sample['source']['frame_id'],sample['source']['object_id']))
++            if anchor is None:raise ValueError('Missing clean anchor')
++            for key in ('source','reference_2d','quality','kitti_label','camera_cuboid','clean_cuboid','split'):
++                if sample[key]!=anchor[key]:raise ValueError('Changed anchor reference: '+key)
++    return rows
++
++
++def response(run,task,request):
++    if run is None:return None
++    rows=run.rows
++    for key in ('frame_id','object_id','sample_id'):
++        if key in request.query_params:rows=[r for r in rows if str(r[key])==request.query_params[key]]
++    return dict(schema_version=1,result_id=run.result_id,task_id=task.pk,mode=run.payload['mode'],
++                source_annotation_version=run.source_annotation_version,stale=run.source_annotation_version!=annotation_version(task),
++                created_at=run.created_date.isoformat(),checker_version=run.checker_version,
++                threshold=run.payload['threshold'],rows=rows,payload=run.payload)
++
++
++@transaction.atomic
++def qc(task,request):
++    if request.method=='GET':
++        runs=M44QCRun.objects.filter(task=task)
++        if request.query_params.get('result_id'):runs=runs.filter(result_id=request.query_params['result_id'])
++        if request.query_params.get('qc_mode'):runs=runs.filter(payload__mode=request.query_params['qc_mode'])
++        run=runs.order_by('-created_date','-id').first()
++        return Response(dict(source_annotation_version=annotation_version(task),result=response(run,task,request)))
++    Task.objects.select_for_update().get(pk=task.pk)
++    expected=request.data.get('source_annotation_version')
++    before=annotation_version(task)
++    if expected!=before:return Response({'detail':'stale_source_annotation_version'},status=409)
++    payload=request.data.get('payload',{})
++    try:
++        encoded=json.dumps(payload,allow_nan=False)
++        if len(encoded)>64*1024*1024:raise ValueError('QC payload exceeds 64 MiB')
++        rows=compute(task,payload)
++        result_id=fingerprint(dict(task=task.pk,source=before,payload=payload,checker=CHECKER_VERSION))
++    except (ValueError,TypeError,KeyError,IndexError) as exc:
++        raise ValidationError(str(exc)) from exc
++    if annotation_version(task)!=before:return Response({'detail':'source_changed_during_qc'},status=409)
++    run,created=M44QCRun.objects.get_or_create(task=task,result_id=result_id,defaults=dict(
++        source_annotation_version=before,checker_version=CHECKER_VERSION,payload=payload,rows=rows,created_by=request.user))
++    return Response(response(run,task,request),status=201 if created else 200)
++
++
++@transaction.atomic
++def review(task,request):
++    """Separate reviewer-owned records, never annotation updates or natural truth."""
++    run_id=request.query_params.get('result_id') if request.method=='GET' else request.data.get('result_id')
++    runs=M44QCRun.objects.filter(task=task,payload__mode='velodyne_exact')
++    if run_id:runs=runs.filter(result_id=run_id)
++    run=runs.order_by('-created_date','-id').first()
++    if run is None:return Response(None) if request.method=='GET' else Response({'detail':'Unknown exact run'},status=404)
++    if request.method=='PUT':
++        d=request.data
++        if not any(r['sample_id']==d.get('sample_id') for r in run.rows):raise ValidationError('Sample not in frozen run')
++        if (d.get('verdict') not in ('khớp','lệch rõ','chưa đủ căn cứ') or not isinstance(d.get('reason'),str)
++                or not 1<=len(d['reason'].strip())<=2000 or type(d.get('confidence')) not in (int,float)
++                or not np.isfinite(d['confidence']) or not 0<=d['confidence']<=1 or d.get('blind_attestation') is not True):
++            raise ValidationError('Verdict, reason, finite confidence and blind attestation required')
++        if run.source_annotation_version!=annotation_version(task):return Response({'detail':'stale_qc_run'},status=409)
++        M44QCReview.objects.update_or_create(run=run,reviewer=request.user,sample_id=d['sample_id'],
++            defaults=dict(verdict=d['verdict'],reason=d['reason'].strip(),confidence=d['confidence']))
++    own=list(run.reviews.filter(reviewer=request.user).values('sample_id','verdict','reason','confidence','updated_date'))
++    # Explicit allowlist: no score, alarm, clean reference, synthetic error or oracle metadata.
++    fields=('task_id','job_id','frame','frame_id','object_id','sample_id','bbox','projected_uv','vertices_xyz','edges')
++    return Response(dict(result_id=run.result_id,created_at=run.created_date.isoformat(),reviewer=request.user.get_username(),
++        scope='synthetic QC review; not natural ground truth',stale=run.source_annotation_version!=annotation_version(task),
++        rows=[{k:r[k] for k in fields} for r in run.rows],decisions=own))
+diff --git a/cvat/apps/engine/migrations/0109_m44_qc.py b/cvat/apps/engine/migrations/0109_m44_qc.py
+new file mode 100644
+index 0000000..0b1ae7a
+--- /dev/null
++++ b/cvat/apps/engine/migrations/0109_m44_qc.py
+@@ -0,0 +1,15 @@
++from django.conf import settings
++from django.db import migrations,models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++    dependencies=[('engine','0108_m44_review'),migrations.swappable_dependency(settings.AUTH_USER_MODEL)]
++    operations=[migrations.CreateModel(name='M44QCRun',fields=[
++        ('id',models.AutoField(primary_key=True,serialize=False,auto_created=True,verbose_name='ID')),
++        ('created_date',models.DateTimeField(auto_now_add=True)),('updated_date',models.DateTimeField(auto_now=True)),
++        ('result_id',models.CharField(max_length=64)),('source_annotation_version',models.CharField(max_length=64)),
++        ('checker_version',models.CharField(max_length=80)),('payload',models.JSONField()),('rows',models.JSONField()),
++        ('task',models.ForeignKey(on_delete=django.db.models.deletion.CASCADE,to='engine.task',related_name='m44_qc_runs')),
++        ('created_by',models.ForeignKey(on_delete=django.db.models.deletion.PROTECT,to=settings.AUTH_USER_MODEL,related_name='+')),
++    ],options={'constraints':[models.UniqueConstraint(fields=('task','result_id'),name='m44_qc_run_unique')]})]
+diff --git a/cvat/apps/engine/migrations/0110_m44_qc_review.py b/cvat/apps/engine/migrations/0110_m44_qc_review.py
+new file mode 100644
+index 0000000..e4d16eb
+--- /dev/null
++++ b/cvat/apps/engine/migrations/0110_m44_qc_review.py
+@@ -0,0 +1,15 @@
++from django.conf import settings
++from django.db import migrations,models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++    dependencies=[('engine','0109_m44_qc'),migrations.swappable_dependency(settings.AUTH_USER_MODEL)]
++    operations=[migrations.CreateModel(name='M44QCReview',fields=[
++        ('id',models.AutoField(primary_key=True,serialize=False,auto_created=True,verbose_name='ID')),
++        ('created_date',models.DateTimeField(auto_now_add=True)),('updated_date',models.DateTimeField(auto_now=True)),
++        ('sample_id',models.CharField(max_length=120)),('verdict',models.CharField(max_length=24)),
++        ('reason',models.TextField()),('confidence',models.FloatField()),
++        ('run',models.ForeignKey(on_delete=django.db.models.deletion.CASCADE,to='engine.m44qcrun',related_name='reviews')),
++        ('reviewer',models.ForeignKey(on_delete=django.db.models.deletion.PROTECT,to=settings.AUTH_USER_MODEL,related_name='+')),
++    ],options={'constraints':[models.UniqueConstraint(fields=('run','reviewer','sample_id'),name='m44_qc_review_unique')]})]
+diff --git a/cvat/apps/engine/models.py b/cvat/apps/engine/models.py
+index bfd14d4..c050fc6 100644
+--- a/cvat/apps/engine/models.py
++++ b/cvat/apps/engine/models.py
+@@ -1881,3 +1881,28 @@ class RequestSubresource(TextChoices):
+     ANNOTATIONS = "annotations"
+     DATASET = "dataset"
+     BACKUP = "backup"
++
++
++class M44QCRun(TimestampedModel):
++    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="m44_qc_runs")
++    result_id = models.CharField(max_length=64)
++    source_annotation_version = models.CharField(max_length=64)
++    checker_version = models.CharField(max_length=80)
++    payload = models.JSONField()
++    rows = models.JSONField()
++    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
++
++    class Meta:
++        constraints = [models.UniqueConstraint(fields=("task", "result_id"), name="m44_qc_run_unique")]
++
++
++class M44QCReview(TimestampedModel):
++    run = models.ForeignKey(M44QCRun, on_delete=models.CASCADE, related_name="reviews")
++    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
++    sample_id = models.CharField(max_length=120)
++    verdict = models.CharField(max_length=24)
++    reason = models.TextField()
++    confidence = models.FloatField()
++
++    class Meta:
++        constraints = [models.UniqueConstraint(fields=("run", "reviewer", "sample_id"), name="m44_qc_review_unique")]
+diff --git a/cvat/apps/engine/permissions.py b/cvat/apps/engine/permissions.py
+index 8ffbd96..05f97a1 100644
+--- a/cvat/apps/engine/permissions.py
++++ b/cvat/apps/engine/permissions.py
+@@ -717,6 +717,10 @@ class TaskPermission(
+             ("partial_update", "PATCH"): Scopes.UPDATE,
+             ("update", "PUT"): Scopes.UPDATE,
+             ("destroy", "DELETE"): Scopes.DELETE,
++            ("m44_qc", "GET"): Scopes.VIEW_ANNOTATIONS,
++            ("m44_qc", "POST"): Scopes.UPDATE_ANNOTATIONS,
++            ("m44_qc_review", "GET"): Scopes.VIEW_ANNOTATIONS,
++            ("m44_qc_review", "PUT"): Scopes.VIEW_ANNOTATIONS,
+             ("annotations", "GET"): Scopes.VIEW_ANNOTATIONS,
+             ("annotations", "PATCH"): Scopes.UPDATE_ANNOTATIONS,
+             ("annotations", "DELETE"): Scopes.DELETE_ANNOTATIONS,
+diff --git a/cvat/apps/engine/views.py b/cvat/apps/engine/views.py
+index 88a5466..e932bb6 100644
+--- a/cvat/apps/engine/views.py
++++ b/cvat/apps/engine/views.py
+@@ -45,7 +45,7 @@ from rq.job import Job as RQJob
+ 
+ import cvat.apps.dataset_manager as dm
+ from cvat.apps.dataset_manager.serializers import DatasetFormatsSerializer
+-from cvat.apps.engine import backup, m44_review
++from cvat.apps.engine import backup, m44_review, m44_qc
+ from cvat.apps.engine.background import BackupImporter, DatasetImporter, TaskCreator
+ from cvat.apps.engine.cache import (
+     CacheTooLargeDataError,
+@@ -1166,6 +1166,14 @@ class TaskViewSet(
+     iam_supports_organization_params = True
+     iam_permission_class = TaskPermission
+ 
++    @action(detail=True, methods=["GET", "POST"], url_path="m44-qc")
++    def m44_qc(self, request: ExtendedRequest, pk: int):
++        return m44_qc.qc(self.get_object(), request)
++
++    @action(detail=True, methods=["GET", "PUT"], url_path="m44-qc-review")
++    def m44_qc_review(self, request: ExtendedRequest, pk: int):
++        return m44_qc.review(self.get_object(), request)
++
+     def get_serializer_class(self):
+         if self.request.method in SAFE_METHODS:
+             return TaskReadSerializer
