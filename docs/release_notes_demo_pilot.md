@@ -1,6 +1,6 @@
 # M44 Demo/Pilot — release candidate notes
 
-**Prepared:** 12/12/2026. **Status:** bounded Demo/Pilot merged locally into `main` as `59be2de0d8cc2c728144f2446cdfb23afc2c2f21`, following the owner's request to self-review and complete the final checkpoint. Remote push is recorded separately after verification. This is not a Research Evaluation Complete release.
+**Prepared:** 12/12/2026. **Status:** bounded Demo/Pilot merged into `main` with no-ff merge `59be2de0d8cc2c728144f2446cdfb23afc2c2f21` and pushed to `xanhhangreal/main`, following the owner's request to self-review and complete the final checkpoint. This is not a Research Evaluation Complete release.
 
 ## What this release provides
 
@@ -34,6 +34,6 @@
 1. Fetched remote and verified unchanged `main`, ancestry, worktree status and conflict-free merge; preserved unrelated untracked/dirty worktree content.
 2. Re-ran 118 tests and the independent audit on final integration commit `6819a40`.
 3. Merged into local `main` with `--no-ff`, preserving AI 1/AI 2 history.
-4. Re-ran 118 tests and the independent audit on merge commit `59be2de`; both passed. The final documentation commit and remote push still require verification. Do not auto-enable threshold 0.99.
+4. Re-ran 118 tests and the independent audit on merge commit `59be2de`, then again on the post-merge documentation commit `cfb5e51`; both runs passed. Pushed `main` to `xanhhangreal/main`. Do not auto-enable threshold 0.99.
 
 **Rollback:** Keep QA DB backup/review exports and Compose volumes. For Git, revert the merge commit if necessary rather than rewriting shared history. Do not use `docker compose down -v`, restore into an active DB, or reverse migrations on data with review records.

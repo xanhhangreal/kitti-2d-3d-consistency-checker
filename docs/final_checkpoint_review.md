@@ -6,7 +6,7 @@
 |---|---|---|
 | WP0 baseline | Integration `6819a40`; 118/118 tests and 9,112/9,112 independent audit. Git ancestry, remote and other worktrees inspected. | PASS |
 | WP1 CVAT acceptance | Non-empty original KITTI bbox source, immutable annotation version through QC, 268-row persistence/UI reload on isolated restored clone, stale POST 409 with two distinct accounts. See [acceptance report](cvat_acceptance_report.md). | PASS for bounded QA |
-| WP2 Demo/Pilot integration | No-ff local merge `59be2de` into `main`; post-merge 118/118 tests and 9,112/9,112 audit pass. See [release notes](release_notes_demo_pilot.md). | Local merge PASS; remote publication to verify |
+| WP2 Demo/Pilot integration | No-ff merge `59be2de` into `main`, pushed to `xanhhangreal/main`; post-merge 118/118 tests and 9,112/9,112 audit pass. See [release notes](release_notes_demo_pilot.md). | PASS for bounded Demo/Pilot |
 | WP3 natural mismatch | 110 paired cases/48 frames packaged, but both independent reviewer templates contain **0/110 verdicts**. No adjudicated truth or natural confusion matrix. | NOT COMPLETE; metrics N/A |
 | WP4 physical-point reprojection | Eight original KITTI frames with image/calibration/LiDAR media packaged; both annotator CSVs contain headers only, **zero physical correspondences**. | NOT COMPLETE; error statistics N/A |
 | WP5 operating threshold | Validation-only sweep available, but no owner-set FPR/REVIEW limits or fresh holdout; `deployment_threshold = null`. Historical 0.99 fails eligible-clean FPR. | NOT COMPLETE; no deployment threshold |
