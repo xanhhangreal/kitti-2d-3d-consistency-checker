@@ -1,5 +1,9 @@
 # KITTI 2D–3D Consistency Checker
 
+## Completion work — 11 December 2026
+
+The current execution [plan](docs/m44_completion_execution_plan.md), [CVAT acceptance report](docs/cvat_acceptance_report.md), [natural-review handoff](docs/natural_mismatch_review_protocol.md), [independent-point guideline](docs/reprojection_annotation_guideline.md), and [threshold protocol](docs/threshold_selection_protocol.md) supersede the historical status paragraphs below. The integration branch now passes 118/118 tests and the 9,112-sample independent audit. A non-empty CVAT QA task and restored-clone API checks passed, but restored-clone **UI reload remains unverified**; `main` is not merged. Natural/reprojection metrics remain N/A and no deployment threshold is approved.
+
 ## Integration audit history — 11/12/2026
 
 [Independent release report](docs/final_integration_report.md): AI 1 is merged into
